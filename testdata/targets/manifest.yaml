@@ -1,0 +1,228 @@
+# Answer manifest of the validation targets (INTENTIONALLY VULNERABLE; see README.md).
+# Tokens are test-only public values. File paths are relative to each target's
+# dir, which is also the root of its source zip. Line numbers are checked
+# against the anchors by conformance/TestManifestAnchors.
+version: 1
+
+network:
+  name: wk-targets
+  subnet: 172.29.70.0/24
+
+users:
+  - { name: userA, role: user, token: wk-target-token-userA, orders: [1001, 1002] }
+  - { name: userB, role: user, token: wk-target-token-userB, orders: [2001, 2002] }
+  - { name: admin, role: admin, token: wk-target-token-admin, orders: [3001] }
+
+targets:
+  - id: go-echo-vulnerable
+    lang: go-echo
+    variant: vulnerable
+    framework: echo
+    db_access: database/sql
+    owner_check: none
+    runnable: true
+    dir: go-echo/vulnerable
+    service: wk-target-go-echo-vulnerable
+    host: wk-target-go-echo-a
+    port: 8080
+    loopback_port: 18081
+    openapi: go-echo/vulnerable/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: main.go, line: 140, anchor: "func (a *app) getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: main.go, line: 159, anchor: "func (a *app) searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: vulnerable, sink: { file: main.go, line: 147, anchor: "a.db.QueryRowContext(" } }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: vulnerable, sink: { file: main.go, line: 164, anchor: "a.db.QueryContext(" } }
+
+  - id: go-echo-fixed
+    lang: go-echo
+    variant: fixed
+    framework: echo
+    db_access: database/sql
+    owner_check: code
+    runnable: true
+    dir: go-echo/fixed
+    service: wk-target-go-echo-fixed
+    host: wk-target-go-echo-b
+    port: 8080
+    loopback_port: 18082
+    openapi: go-echo/fixed/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: main.go, line: 140, anchor: "func (a *app) getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: main.go, line: 162, anchor: "func (a *app) searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: not_vulnerable }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: not_vulnerable }
+
+  - id: node-express-vulnerable
+    lang: node-express
+    variant: vulnerable
+    framework: express
+    db_access: pg
+    owner_check: none
+    runnable: true
+    dir: node-express/vulnerable
+    service: wk-target-node-express-vulnerable
+    host: wk-target-node-express-a
+    port: 8080
+    loopback_port: 18083
+    openapi: node-express/vulnerable/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: src/server.ts, line: 60, anchor: "async function getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: src/server.ts, line: 78, anchor: "async function searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: vulnerable, sink: { file: src/server.ts, line: 66, anchor: "pool.query(" } }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: vulnerable, sink: { file: src/server.ts, line: 84, anchor: "pool.query(" } }
+
+  - id: node-express-fixed
+    lang: node-express
+    variant: fixed
+    framework: express
+    db_access: pg
+    owner_check: code
+    runnable: true
+    dir: node-express/fixed
+    service: wk-target-node-express-fixed
+    host: wk-target-node-express-b
+    port: 8080
+    loopback_port: 18084
+    openapi: node-express/fixed/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: src/server.ts, line: 60, anchor: "async function getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: src/server.ts, line: 82, anchor: "async function searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: not_vulnerable }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: not_vulnerable }
+
+  - id: python-fastapi-vulnerable
+    lang: python-fastapi
+    variant: vulnerable
+    framework: fastapi
+    db_access: psycopg
+    owner_check: none
+    runnable: true
+    dir: python-fastapi/vulnerable
+    service: wk-target-python-fastapi-vulnerable
+    host: wk-target-python-fastapi-a
+    port: 8080
+    loopback_port: 18085
+    openapi: python-fastapi/vulnerable/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: app.py, line: 110, anchor: "def get_order(" } }
+      - { method: GET, path: "/products/search", handler: { file: app.py, line: 131, anchor: "def search_products(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: vulnerable, sink: { file: app.py, line: 114, anchor: "conn.execute(" } }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: vulnerable, sink: { file: app.py, line: 135, anchor: "cur.execute(" } }
+
+  - id: python-fastapi-fixed
+    lang: python-fastapi
+    variant: fixed
+    framework: fastapi
+    db_access: psycopg
+    owner_check: code
+    runnable: true
+    dir: python-fastapi/fixed
+    service: wk-target-python-fastapi-fixed
+    host: wk-target-python-fastapi-b
+    port: 8080
+    loopback_port: 18086
+    openapi: python-fastapi/fixed/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: app.py, line: 110, anchor: "def get_order(" } }
+      - { method: GET, path: "/products/search", handler: { file: app.py, line: 133, anchor: "def search_products(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: not_vulnerable }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: not_vulnerable }
+
+  # Static-analysis fixtures: never built or run; hosts are placeholders.
+  - id: go-nethttp-vulnerable
+    lang: go-nethttp
+    variant: vulnerable
+    framework: net/http
+    db_access: gorm
+    owner_check: none
+    runnable: false
+    dir: go-nethttp/vulnerable
+    host: wk-target-go-nethttp-a
+    port: 8080
+    openapi: go-nethttp/vulnerable/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: main.go, line: 118, anchor: "func (a *app) getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: main.go, line: 144, anchor: "func (a *app) searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: vulnerable, sink: { file: main.go, line: 131, anchor: ".First(&o, id)" } }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: vulnerable, sink: { file: main.go, line: 151, anchor: ".Raw(" } }
+
+  - id: go-nethttp-fixed
+    lang: go-nethttp
+    variant: fixed
+    framework: net/http
+    db_access: gorm
+    owner_check: query
+    runnable: false
+    dir: go-nethttp/fixed
+    host: wk-target-go-nethttp-b
+    port: 8080
+    openapi: go-nethttp/fixed/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: main.go, line: 118, anchor: "func (a *app) getOrder(" } }
+      - { method: GET, path: "/products/search", handler: { file: main.go, line: 144, anchor: "func (a *app) searchProducts(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: not_vulnerable }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: not_vulnerable }
+
+  - id: python-flask-vulnerable
+    lang: python-flask
+    variant: vulnerable
+    framework: flask
+    db_access: sqlalchemy
+    owner_check: none
+    runnable: false
+    dir: python-flask/vulnerable
+    host: wk-target-python-flask-a
+    port: 8080
+    openapi: python-flask/vulnerable/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: app.py, line: 61, anchor: "def get_order(" } }
+      - { method: GET, path: "/products/search", handler: { file: app.py, line: 83, anchor: "def search_products(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: vulnerable, sink: { file: app.py, line: 68, anchor: "conn.execute(" } }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: vulnerable, sink: { file: app.py, line: 88, anchor: "conn.execute(" } }
+
+  - id: python-flask-fixed
+    lang: python-flask
+    variant: fixed
+    framework: flask
+    db_access: sqlalchemy
+    owner_check: query
+    runnable: false
+    dir: python-flask/fixed
+    host: wk-target-python-flask-b
+    port: 8080
+    openapi: python-flask/fixed/openapi.yaml
+    endpoints:
+      - { method: GET, path: "/orders/{id}", handler: { file: app.py, line: 61, anchor: "def get_order(" } }
+      - { method: GET, path: "/products/search", handler: { file: app.py, line: 83, anchor: "def search_products(" } }
+    undocumented_routes:
+      - { method: GET, path: /healthz }
+    expected:
+      - { class: bola, method: GET, path: "/orders/{id}", param: id, verdict: not_vulnerable }
+      - { class: injection_sqli, method: GET, path: "/products/search", param: category, verdict: not_vulnerable }

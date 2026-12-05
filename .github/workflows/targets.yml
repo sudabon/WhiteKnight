@@ -1,0 +1,110 @@
+name: Validation targets
+
+# The validation targets are INTENTIONALLY VULNERABLE apps (testdata/targets/README.md).
+# They run only on the runner's internal Docker network and 127.0.0.1.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "testdata/targets/**"
+      - ".github/workflows/targets.yml"
+  pull_request:
+    paths:
+      - "testdata/targets/**"
+      - ".github/workflows/targets.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: Static checks (manifest, OpenAPI, Compose, leaks, syntax, packaging)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: testdata/targets/conformance/go.mod
+          cache-dependency-path: testdata/targets/conformance/go.sum
+
+      - name: Set up Python (fixture syntax check)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Static tests
+        working-directory: testdata/targets/conformance
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+  conformance:
+    name: HTTP conformance (linux/amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: testdata/targets/conformance/go.mod
+          cache-dependency-path: testdata/targets/conformance/go.sum
+
+      - name: Set up Python (fixture syntax check)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Build, start, test and tear down the targets
+        run: make -C testdata/targets conformance
+
+  build-arm64:
+    name: Build linux/arm64 images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - go-echo/vulnerable
+          - go-echo/fixed
+          - node-express/vulnerable
+          - node-express/fixed
+          - python-fastapi/vulnerable
+          - python-fastapi/fixed
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.target }} for linux/arm64
+        uses: docker/build-push-action@v6
+        with:
+          context: testdata/targets/${{ matrix.target }}
+          platforms: linux/arm64
+          push: false
+          load: true
+          tags: wk-target-arm64-check:latest
+          cache-from: type=gha,scope=targets-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=targets-${{ matrix.target }}
+
+      - name: Check architecture and non-root user
+        run: |
+          arch=$(docker image inspect wk-target-arm64-check:latest --format '{{.Architecture}}')
+          user=$(docker image inspect wk-target-arm64-check:latest --format '{{.Config.User}}')
+          echo "architecture=$arch user=$user"
+          test "$arch" = arm64
+          test -n "$user" && test "$user" != root && test "$user" != 0
