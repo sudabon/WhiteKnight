@@ -1,0 +1,45 @@
+// Package zzlintselftest holds deliberate violations of the outbound-request
+// lint rules. scripts/lint-selftest.sh copies this file into
+// internal/zz_lintselftest and expects golangci-lint to report every line
+// marked "want-forbidigo". It is never built as part of the module.
+package zzlintselftest
+
+import (
+	"context"
+	"crypto/tls"
+	"net"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+
+	renamed "net/http"
+)
+
+// Violations sends requests without the Scope Gate in every forbidden way.
+func Violations(ctx context.Context, target string) {
+	if resp, err := http.Get(target); err == nil { // want-forbidigo
+		_ = resp.Body.Close()
+	}
+	if resp, err := renamed.Get(target); err == nil { // want-forbidigo (renamed import)
+		_ = resp.Body.Close()
+	}
+	_, _ = http.Head(target)                         // want-forbidigo
+	_, _ = http.Post(target, "text/plain", nil)      // want-forbidigo
+	_, _ = http.PostForm(target, url.Values{})       // want-forbidigo
+	_ = http.DefaultClient                           // want-forbidigo
+	_ = http.DefaultTransport                        // want-forbidigo
+	_ = &http.Client{}                               // want-forbidigo
+	_ = &http.Transport{}                            // want-forbidigo
+	_, _ = net.Dial("tcp", "203.0.113.10:80")        // want-forbidigo
+	d := net.Dialer{}                                // want-forbidigo
+	_, _ = d.DialContext(ctx, "tcp", "203.0.113.10:80")
+	_, _ = tls.Dial("tcp", "203.0.113.10:443", nil)  // want-forbidigo
+	_ = &tls.Dialer{}                                // want-forbidigo
+	u, _ := url.Parse(target)
+	_ = httputil.NewSingleHostReverseProxy(u)        // want-forbidigo
+	_ = &httputil.ReverseProxy{}                     // want-forbidigo
+
+	// Server-side identifiers stay allowed.
+	_ = http.StatusOK
+	_ = http.MethodGet
+}

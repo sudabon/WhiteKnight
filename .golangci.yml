@@ -1,0 +1,95 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - gosec
+    - bodyclose
+    - noctx
+    - errorlint
+    - misspell
+    - depguard
+    - forbidigo
+  settings:
+    depguard:
+      rules:
+        # Only the Scope Gate (internal/transport) and the LLM client (internal/llm)
+        # may talk to the network; third-party HTTP/WebSocket clients are denied elsewhere.
+        outbound-clients:
+          files:
+            - $all
+            - '!$test'
+            - '!${config-path}/internal/transport/**'
+            - '!${config-path}/internal/llm/**'
+          deny:
+            - pkg: github.com/go-resty/resty
+              desc: send requests to diagnosis targets through transport.Sender
+            - pkg: github.com/hashicorp/go-retryablehttp
+              desc: send requests to diagnosis targets through transport.Sender
+            - pkg: github.com/valyala/fasthttp
+              desc: send requests to diagnosis targets through transport.Sender
+            - pkg: github.com/imroc/req
+              desc: send requests to diagnosis targets through transport.Sender
+            - pkg: github.com/gorilla/websocket
+              desc: send requests to diagnosis targets through transport.Sender
+        intake:
+          files:
+            - '${config-path}/internal/intake/*.go'
+            - '${config-path}/internal/intake/**/*.go'
+          deny:
+            - pkg: 'os/exec$'
+              desc: source intake must never execute uploaded files
+    forbidigo:
+      # Match by resolved package so renamed imports cannot bypass the rules.
+      analyze-types: true
+      forbid:
+        - pattern: ^http\.(Get|Head|Post|PostForm|DefaultClient|DefaultTransport|Client|Transport)$
+          pkg: ^net/http$
+          msg: outbound HTTP must go through transport.Sender (Scope Gate)
+        - pattern: ^net\.(Dial|DialTimeout|DialTCP|DialUDP|DialIP|DialUnix|Dialer)$
+          pkg: ^net$
+          msg: outbound sockets must go through transport.Sender (Scope Gate)
+        - pattern: ^tls\.(Dial|DialWithDialer|Dialer)$
+          pkg: ^crypto/tls$
+          msg: outbound TLS connections must go through transport.Sender (Scope Gate)
+        - pattern: ^httputil\.(ReverseProxy|NewSingleHostReverseProxy)$
+          pkg: ^net/http/httputil$
+          msg: proxies must not bypass transport.Sender (Scope Gate)
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+    errcheck:
+      check-type-assertions: true
+    misspell:
+      locale: US
+      ignore-rules:
+        - cancelled
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+        text: "G101:"
+      # The Scope Gate and the LLM client are the only permitted network clients;
+      # tests use local servers and dialers freely.
+      - path: (^|/)internal/(transport|llm)/
+        linters:
+          - forbidigo
+      - path: _test\.go
+        linters:
+          - forbidigo
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/sudabon/whiteknight

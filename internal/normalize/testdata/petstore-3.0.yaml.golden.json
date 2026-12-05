@@ -1,0 +1,870 @@
+{
+  "spec_version": "3.0.3",
+  "source_sha256": "213ca538a3b3c6a99a6d3c4b5ad9f5ec4a40244fff9cd24a964cc1173e8ac913",
+  "normalizer_version": "1.0.0",
+  "endpoints": [
+    {
+      "id": "GET /categories/{categoryId}",
+      "method": "GET",
+      "path_template": "/categories/{categoryId}",
+      "operation_id": "getCategory",
+      "params": [
+        {
+          "name": "categoryId",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "ref": "Category"
+      },
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "bearerAuth"
+            }
+          ]
+        ],
+        "origin": "openapi_root"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /orders",
+      "method": "GET",
+      "path_template": "/orders",
+      "operation_id": "searchOrders",
+      "params": [
+        {
+          "name": "q",
+          "in": "query",
+          "type": "string",
+          "required": true,
+          "style": "form",
+          "explode": true,
+          "schema": {
+            "type": "string"
+          },
+          "example": "shipped",
+          "example_source": "example"
+        },
+        {
+          "name": "X-Request-Id",
+          "in": "header",
+          "type": "string",
+          "format": "uuid",
+          "required": false,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "type": "array",
+        "items": {
+          "ref": "Order"
+        }
+      },
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "bearerAuth"
+            }
+          ]
+        ],
+        "origin": "openapi_root"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /orders/{id}",
+      "method": "GET",
+      "path_template": "/orders/{id}",
+      "operation_id": "getOrder",
+      "summary": "Get an order",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "type": "integer",
+          "required": true,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "integer",
+            "example": 1001
+          },
+          "example": 1001,
+          "example_source": "schema_example"
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "ref": "Order"
+      },
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "bearerAuth"
+            }
+          ]
+        ],
+        "origin": "openapi_root"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /pets",
+      "method": "GET",
+      "path_template": "/pets",
+      "operation_id": "listPets",
+      "summary": "List pets",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "limit",
+          "in": "query",
+          "type": "integer",
+          "required": false,
+          "style": "form",
+          "explode": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "example": 20,
+          "example_source": "default"
+        },
+        {
+          "name": "status",
+          "in": "query",
+          "type": "string",
+          "required": false,
+          "style": "form",
+          "explode": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "available",
+              "sold"
+            ]
+          },
+          "example": "available",
+          "example_source": "enum"
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "type": "array",
+        "items": {
+          "ref": "Pet"
+        }
+      },
+      "response_statuses": [
+        "200",
+        "default"
+      ],
+      "auth_required": {
+        "status": "none",
+        "origin": "openapi_operation"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "POST /pets",
+      "method": "POST",
+      "path_template": "/pets",
+      "operation_id": "createPet",
+      "tags": [
+        "pets"
+      ],
+      "params": [
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "required": true,
+          "explode": false,
+          "schema": {
+            "type": "string",
+            "example": "rex"
+          },
+          "example": "rex",
+          "example_source": "schema_example"
+        },
+        {
+          "name": "tag",
+          "in": "body",
+          "type": "string",
+          "nullable": true,
+          "required": false,
+          "explode": false,
+          "schema": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      ],
+      "req_body_required": true,
+      "req_media_type": "application/json",
+      "req_schema": {
+        "ref": "NewPet"
+      },
+      "resp_status": "201",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "ref": "Pet"
+      },
+      "response_statuses": [
+        "201"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "oauth",
+              "scopes": [
+                "pets:write"
+              ]
+            }
+          ]
+        ],
+        "origin": "openapi_operation"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /pets/{petId}",
+      "method": "GET",
+      "path_template": "/pets/{petId}",
+      "operation_id": "getPet",
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "ref": "Pet"
+      },
+      "response_statuses": [
+        "200",
+        "404"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "bearerAuth"
+            }
+          ]
+        ],
+        "origin": "openapi_root"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "DELETE /pets/{petId}",
+      "method": "DELETE",
+      "path_template": "/pets/{petId}",
+      "operation_id": "deletePet",
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "type": "integer",
+          "format": "int64",
+          "required": true,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "resp_status": "204",
+      "response_statuses": [
+        "204"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "bearerAuth"
+            }
+          ]
+        ],
+        "origin": "openapi_root"
+      },
+      "servers": [
+        {
+          "url": "https://{env}.petstore.example.com/v1",
+          "resolved_url": "https://api.petstore.example.com/v1",
+          "host": "api.petstore.example.com",
+          "base_path": "/v1",
+          "variables": [
+            {
+              "name": "env",
+              "default": "api",
+              "enum": [
+                "api",
+                "staging"
+              ]
+            }
+          ],
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /users/{userId}/orders",
+      "method": "GET",
+      "path_template": "/users/{userId}/orders",
+      "operation_id": "listUserOrders",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "style": "simple",
+          "explode": false
+        }
+      ],
+      "resp_status": "200",
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "optional",
+        "alternatives": [
+          [],
+          [
+            {
+              "scheme": "apiKey"
+            }
+          ]
+        ],
+        "origin": "openapi_operation"
+      },
+      "servers": [
+        {
+          "url": "/internal",
+          "resolved_url": "/internal",
+          "base_path": "/internal",
+          "level": "operation"
+        }
+      ]
+    }
+  ],
+  "auth_schemes": [
+    {
+      "name": "apiKey",
+      "type": "apiKey",
+      "in": "header",
+      "param_name": "X-API-Key"
+    },
+    {
+      "name": "bearerAuth",
+      "type": "http",
+      "scheme": "bearer",
+      "bearer_format": "JWT"
+    },
+    {
+      "name": "oauth",
+      "type": "oauth2",
+      "flows": [
+        {
+          "type": "authorizationCode",
+          "authorization_url": "https://auth.petstore.example.com/authorize",
+          "token_url": "https://auth.petstore.example.com/token",
+          "scopes": [
+            "pets:read",
+            "pets:write"
+          ]
+        }
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "kind": "category",
+      "id_params": [
+        {
+          "endpoint_id": "GET /categories/{categoryId}",
+          "param": "categoryId"
+        }
+      ],
+      "id_field": "id",
+      "schema_keys": [
+        "Category"
+      ],
+      "confidence": "high",
+      "evidence": [
+        {
+          "rule": "component_name",
+          "location": "#/components/schemas/Category"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1categories~1{categoryId}/get"
+        },
+        {
+          "rule": "response_schema",
+          "location": "#/paths/~1categories~1{categoryId}/get/responses/200"
+        }
+      ],
+      "origin": "heuristic"
+    },
+    {
+      "kind": "order",
+      "id_params": [
+        {
+          "endpoint_id": "GET /orders/{id}",
+          "param": "id"
+        }
+      ],
+      "id_field": "id",
+      "owner_fields": [
+        "user_id"
+      ],
+      "tenant_fields": [
+        "tenant_id"
+      ],
+      "schema_keys": [
+        "Order"
+      ],
+      "confidence": "high",
+      "evidence": [
+        {
+          "rule": "component_name",
+          "location": "#/components/schemas/Order"
+        },
+        {
+          "rule": "owner_field",
+          "location": "#/components/schemas/Order"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1orders~1{id}/get"
+        },
+        {
+          "rule": "response_schema",
+          "location": "#/paths/~1orders~1{id}/get/responses/200"
+        },
+        {
+          "rule": "tenant_field",
+          "location": "#/components/schemas/Order"
+        }
+      ],
+      "origin": "heuristic"
+    },
+    {
+      "kind": "pet",
+      "id_params": [
+        {
+          "endpoint_id": "GET /pets/{petId}",
+          "param": "petId"
+        },
+        {
+          "endpoint_id": "DELETE /pets/{petId}",
+          "param": "petId"
+        }
+      ],
+      "id_field": "id",
+      "owner_fields": [
+        "owner_id"
+      ],
+      "schema_keys": [
+        "Pet"
+      ],
+      "confidence": "high",
+      "evidence": [
+        {
+          "rule": "component_name",
+          "location": "#/components/schemas/Pet"
+        },
+        {
+          "rule": "owner_field",
+          "location": "#/components/schemas/Pet"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1pets~1{petId}/delete"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1pets~1{petId}/get"
+        },
+        {
+          "rule": "response_schema",
+          "location": "#/paths/~1pets~1{petId}/get/responses/200"
+        }
+      ],
+      "origin": "heuristic"
+    },
+    {
+      "kind": "user",
+      "id_params": [
+        {
+          "endpoint_id": "GET /users/{userId}/orders",
+          "param": "userId"
+        }
+      ],
+      "confidence": "medium",
+      "evidence": [
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1users~1{userId}~1orders/get"
+        }
+      ],
+      "origin": "heuristic"
+    }
+  ],
+  "data_flows": [],
+  "servers": [
+    {
+      "url": "https://{env}.petstore.example.com/v1",
+      "resolved_url": "https://api.petstore.example.com/v1",
+      "host": "api.petstore.example.com",
+      "base_path": "/v1",
+      "variables": [
+        {
+          "name": "env",
+          "default": "api",
+          "enum": [
+            "api",
+            "staging"
+          ]
+        }
+      ],
+      "level": "root"
+    }
+  ],
+  "schemas": {
+    "Category": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "children",
+          "schema": {
+            "type": "array",
+            "items": {
+              "ref": "Category"
+            }
+          }
+        },
+        {
+          "name": "id",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "code",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "message",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "NewPet": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "name",
+          "schema": {
+            "type": "string",
+            "example": "rex"
+          }
+        },
+        {
+          "name": "tag",
+          "schema": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      ],
+      "required": [
+        "name"
+      ]
+    },
+    "Order": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "id",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "items",
+          "schema": {
+            "type": "array",
+            "items": {
+              "ref": "OrderItem"
+            }
+          }
+        },
+        {
+          "name": "status",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "placed",
+              "shipped"
+            ]
+          }
+        },
+        {
+          "name": "tenant_id",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "user_id",
+          "schema": {
+            "type": "integer"
+          }
+        }
+      ]
+    },
+    "OrderItem": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "quantity",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "sku",
+          "schema": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}-[0-9]+$"
+          }
+        }
+      ]
+    },
+    "Pet": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "id",
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        {
+          "name": "name",
+          "schema": {
+            "type": "string",
+            "example": "rex"
+          }
+        },
+        {
+          "name": "owner_id",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "tag",
+          "schema": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      ],
+      "required": [
+        "id",
+        "name"
+      ]
+    }
+  },
+  "warnings": [
+    {
+      "code": "path_param_undeclared",
+      "message": "path parameter \"userId\" is not declared; it is assumed to be a required string",
+      "location": "#/paths/~1users~1{userId}~1orders/get"
+    }
+  ]
+}

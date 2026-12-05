@@ -1,0 +1,309 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"net"
+	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/labstack/echo/v4"
+
+	"github.com/sudabon/whiteknight/internal/audit"
+	"github.com/sudabon/whiteknight/internal/auth"
+	"github.com/sudabon/whiteknight/internal/blob"
+	"github.com/sudabon/whiteknight/internal/checks"
+	"github.com/sudabon/whiteknight/internal/checks/builtin"
+	"github.com/sudabon/whiteknight/internal/config"
+	"github.com/sudabon/whiteknight/internal/crypto"
+	"github.com/sudabon/whiteknight/internal/db"
+	"github.com/sudabon/whiteknight/internal/intake"
+	"github.com/sudabon/whiteknight/internal/jobs"
+	"github.com/sudabon/whiteknight/internal/llm"
+	"github.com/sudabon/whiteknight/internal/mask"
+	"github.com/sudabon/whiteknight/internal/project"
+	"github.com/sudabon/whiteknight/internal/server"
+	"github.com/sudabon/whiteknight/internal/transport"
+)
+
+const httpReadHeaderTimeout = 10 * time.Second
+
+// app holds all initialized runtime components for the serve subcommand.
+type app struct {
+	cfg      config.Config
+	logger   *slog.Logger
+	pool     *pgxpool.Pool
+	blobs    *blob.LocalFS
+	envelope *crypto.Envelope
+	projects *project.Service
+	recorder *audit.Recorder
+	gate     *transport.Gate
+	// llmGateway is the only path to the LLM (normalization, oracle assistance,
+	// and report writing receive it as llm.Gateway).
+	llmGateway llm.Gateway
+	registry   *checks.Registry
+	runner     *jobs.Runner
+	echo       *echo.Echo
+	httpSrv    *http.Server
+	listener   net.Listener
+}
+
+type bootOptions struct {
+	registerJobs func(r *jobs.Runner)
+	checks       []checks.Check // nil uses the built-in list.
+}
+
+// bootApp initializes all engine components in the required startup order:
+// Check registry -> config -> logger -> DB -> migrations -> recovery -> job runner -> HTTP listener.
+func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut io.Writer, opts bootOptions) (*app, error) {
+	checkList := opts.checks
+	if checkList == nil {
+		checkList = builtin.All()
+	}
+	registry, err := checks.NewRegistry(checkList...)
+	if err != nil {
+		return nil, fmt.Errorf("register checks: %w", err)
+	}
+
+	// 1. Config, operators, KEKs, and BlobStore validation (fail closed before opening ports).
+	cfg, err := config.LoadFrom(lookupEnv)
+	if err != nil {
+		return nil, fmt.Errorf("load config: %w", err)
+	}
+	// LLM settings and the pricing table are read even when the LLM is
+	// disabled, so existing usage records can still be priced.
+	llmCfg, err := llm.LoadConfig(lookupEnv)
+	if err != nil {
+		return nil, fmt.Errorf("load llm config: %w", err)
+	}
+	pricing, err := llm.LoadPricing(llmCfg.PricingFile)
+	if err != nil {
+		return nil, fmt.Errorf("load llm pricing: %w", err)
+	}
+
+	operators, err := config.LoadOperators(cfg.OperatorsFile)
+	if err != nil {
+		return nil, fmt.Errorf("load operators: %w", err)
+	}
+	authenticator, err := auth.NewAuthenticator(operators)
+	if err != nil {
+		return nil, fmt.Errorf("init auth: %w", err)
+	}
+
+	keyProvider, err := crypto.NewStaticKeyProvider(cfg.KEKs, cfg.ActiveKEKID)
+	if err != nil {
+		return nil, fmt.Errorf("init crypto keys: %w", err)
+	}
+	envelope := crypto.NewEnvelope(keyProvider)
+
+	blobStore, err := blob.NewLocalFS(cfg.BlobDir)
+	if err != nil {
+		return nil, fmt.Errorf("init blob store: %w", err)
+	}
+
+	// 2. Logger
+	logger := server.NewLogger(logOut, cfg.LogLevel)
+	logger.Info("starting whiteknight engine", "config", cfg.String())
+	logger.Info("llm gateway configuration", "llm", llmCfg, "pricing_entries", len(pricing.Entries))
+	if llmCfg.PlaintextAPIKey() {
+		logger.Warn("llm api key is sent in plaintext because " + llm.EnvBaseURL + " uses http; use https unless the endpoint is on a trusted internal network")
+	}
+
+	// 3. DB
+	pool, err := db.OpenPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+
+	// 4. Migrations
+	if err = db.Migrate(ctx, pool); err != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("run migrations: %w", err)
+	}
+
+	// 5. Services & startup recovery (before job runner and HTTP server)
+	sourceIntake, err := intake.New(cfg.Intake, blobStore, logger)
+	if err != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("initialize source intake: %w", err)
+	}
+	if err = sourceIntake.Reconcile(ctx, pool); err != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("reconcile source intake: %w", err)
+	}
+	// Audit trail: every state transition (including startup recovery below) is
+	// recorded in the transition's own transaction. Registered secrets come from
+	// auth contexts (#9); until then no project secrets exist.
+	masker := mask.New(mask.NoSecrets{})
+	auditStore := audit.NewStore(envelope)
+	recorder := audit.NewRecorder(auditStore, masker,
+		audit.WithMaxBodyBytes(cfg.Sender.MaxBodyBytes),
+		audit.WithLogger(logger),
+	)
+	projectSvc := project.NewService(pool, project.WithTransitionHooks(audit.NewTransitionHook(recorder)))
+	// The Scope Gate is the only sender to diagnosis targets (used by #11 onwards).
+	gate := transport.NewGate(projectSvc.Repository(), recorder, pool,
+		transport.WithOptions(transport.OptionsFromConfig(cfg.Sender)),
+		transport.WithLogger(logger),
+	)
+	usageRepo := llm.NewUsageRepo(pool)
+	llmGateway, err := llm.New(llmCfg, llm.Deps{
+		Projects: projectSvc.Repository(),
+		Masker:   llm.NewAuditMasker(masker),
+		Usage:    usageRepo,
+		Logger:   logger,
+	})
+	if err != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("initialize llm gateway: %w", err)
+	}
+	runner := jobs.NewRunner(
+		pool,
+		projectSvc,
+		jobs.WithConcurrency(cfg.WorkerConcurrency),
+		jobs.WithLogger(logger),
+	)
+	projectSvc.SetJobCanceller(runner)
+
+	if opts.registerJobs != nil {
+		opts.registerJobs(runner)
+	}
+
+	if err = runner.Recover(ctx); err != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("recover jobs: %w", err)
+	}
+
+	// 6. Start job runner
+	runner.Start(ctx)
+
+	// 7. Assemble HTTP server and bind listener
+	projectHandler := project.NewHandler(projectSvc, sourceIntake)
+	auditHandler := audit.NewHandler(auditStore, pool, masker)
+	llmUsageHandler := llm.NewUsageHandler(usageRepo, llmCfg, pricing)
+	e := server.New(server.Deps{
+		Logger: logger,
+		Auth:   authenticator,
+		DB:     pool,
+		RegisterRoutes: []func(*echo.Group){
+			projectHandler.RegisterRoutes,
+			auditHandler.RegisterRoutes,
+			llmUsageHandler.RegisterRoutes,
+		},
+	})
+
+	lc := net.ListenConfig{}
+	ln, err := lc.Listen(ctx, "tcp", cfg.HTTPAddr)
+	if err != nil {
+		_ = runner.Shutdown(cfg.ShutdownTimeout)
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("listen %s: %w", cfg.HTTPAddr, err)
+	}
+
+	readTimeout := max(httpReadHeaderTimeout, cfg.Intake.Timeout)
+	writeTimeout := readTimeout
+	// Allow separate budgets for reading, preparing, and committing an upload.
+	for range 2 {
+		writeTimeout += min(cfg.Intake.Timeout, time.Duration(math.MaxInt64)-writeTimeout)
+	}
+	httpSrv := &http.Server{
+		Handler:           e,
+		ReadHeaderTimeout: httpReadHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+	}
+
+	return &app{
+		cfg:        cfg,
+		logger:     logger,
+		pool:       pool,
+		blobs:      blobStore,
+		envelope:   envelope,
+		projects:   projectSvc,
+		recorder:   recorder,
+		gate:       gate,
+		llmGateway: llmGateway,
+		registry:   registry,
+		runner:     runner,
+		echo:       e,
+		httpSrv:    httpSrv,
+		listener:   ln,
+	}, nil
+}
+
+// Addr returns the bound TCP address (useful when listening on :0 in tests).
+func (a *app) Addr() string {
+	return a.listener.Addr().String()
+}
+
+// Serve serves HTTP until ctx is cancelled, then performs graceful shutdown.
+func (a *app) Serve(ctx context.Context) error {
+	errCh := make(chan error, 1)
+	go func() {
+		a.logger.Info("http server listening", "addr", a.Addr())
+		if err := a.httpSrv.Serve(a.listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+			return
+		}
+		errCh <- nil
+	}()
+
+	select {
+	case err := <-errCh:
+		a.shutdownResources()
+		return err
+	case <-ctx.Done():
+		a.logger.Info("shutting down whiteknight engine")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
+		defer cancel()
+
+		httpErr := a.httpSrv.Shutdown(shutdownCtx)
+		runnerErr := a.runner.Shutdown(a.cfg.ShutdownTimeout)
+		a.gate.CloseIdleConnections()
+		if c, ok := a.llmGateway.(interface{ CloseIdleConnections() }); ok {
+			c.CloseIdleConnections()
+		}
+		a.pool.Close()
+		_ = a.blobs.Close()
+
+		serveErr := <-errCh
+		return errors.Join(httpErr, runnerErr, serveErr)
+	}
+}
+
+func (a *app) shutdownResources() {
+	_ = a.runner.Shutdown(a.cfg.ShutdownTimeout)
+	a.pool.Close()
+	_ = a.blobs.Close()
+}
+
+func runServe(ctx context.Context, lookupEnv func(string) (string, bool), stdout, stderr io.Writer) int {
+	sigCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	application, err := bootApp(sigCtx, lookupEnv, stdout, bootOptions{})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "startup failed: %v\n", err)
+		return 1
+	}
+
+	if err := application.Serve(sigCtx); err != nil {
+		_, _ = fmt.Fprintf(stderr, "server error: %v\n", err)
+		return 1
+	}
+	return 0
+}
