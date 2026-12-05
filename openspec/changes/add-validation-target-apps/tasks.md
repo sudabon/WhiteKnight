@@ -53,4 +53,4 @@
 
 ## 10. CI
 
-- [ ] 10.1 `.github/workflows/targets.yml` を追加する。`testdata/targets/**` の変更で起動し、3 ジョブを持つ: static（`cd testdata/targets/conformance && go test ./...`、python3 が必要）、conformance（`make -C testdata/targets conformance`）、build-arm64（QEMU + buildx、キャッシュあり）。検証: `actionlint .github/workflows/targets.yml` が成功し、PR 上で 3 ジョブとも成功する
+- [x] 10.1 `.github/workflows/targets.yml` を追加する。`testdata/targets/**` の変更で起動し、3 ジョブを持つ: static（`cd testdata/targets/conformance && go test ./...`、python3 が必要）、conformance（`make -C testdata/targets conformance`）、build-arm64（QEMU + buildx、キャッシュあり）。検証: `actionlint .github/workflows/targets.yml` が成功し、PR 上で 3 ジョブとも成功する
