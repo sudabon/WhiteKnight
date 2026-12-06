@@ -74,7 +74,7 @@
   - `http_exchange` がすべて GET で、宛先が `127.0.0.1:<loopback_port>` である
   - `scope_decision` がすべて許可である
   - 記録された要求に資格情報の平文が含まれない（マスク済み）
-- [ ] 6.3 CI ワークフローにジョブを追加する。`internal/checks/bola/**`・`testdata/targets/**` が変わったときに、Semgrep を導入し、#7 の Compose（loopback）を起動して、2.3・2.4・3.2・6.1 を実行する。検証: このジョブを含む PR で GitHub Actions が成功する。ジョブのログで `TestRulesMatchTargetManifest` と `TestBOLAAgainstTargets` が実行され（skip でない）、成功していることを確認する
+- [x] 6.3 CI ワークフローにジョブを追加する。`internal/checks/bola/**`・`testdata/targets/**` が変わったときに、Semgrep を導入し、#7 の Compose（loopback）を起動して、2.3・2.4・3.2・6.1 を実行する。検証: このジョブを含む PR で GitHub Actions が成功する。ジョブのログで `TestRulesMatchTargetManifest` と `TestBOLAAgainstTargets` が実行され（skip でない）、成功していることを確認する
 
 ## 7. 仕上げ
 
