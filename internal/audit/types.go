@@ -171,6 +171,8 @@ type ScopeDecisionInput struct {
 	PinnedIPs    []string
 	MatchedEntry string
 	MatchedCIDRs []IPMatch
+	CandidateID  string // optional; set for outside_approved_plan rejections
+	AuthCtx      string // optional; set for outside_approved_plan rejections
 }
 
 func (in ScopeDecisionInput) validate() error {
@@ -183,7 +185,11 @@ func (in ScopeDecisionInput) validate() error {
 	if in.Method == "" {
 		return invalidf("method is required")
 	}
-	if in.Hop < 1 || in.Attempt < 1 {
+	if in.Reason == ReasonOutsideApprovedPlan {
+		if in.Hop < 0 || in.Attempt < 1 {
+			return invalidf("hop must be non-negative and attempt must be positive")
+		}
+	} else if in.Hop < 1 || in.Attempt < 1 {
 		return invalidf("hop and attempt must be positive")
 	}
 	return nil
@@ -252,20 +258,30 @@ const (
 
 // ApprovalCandidate is one approved (or invalidated) verification candidate.
 type ApprovalCandidate struct {
-	ID                   string `json:"id"`
-	PlanHash             string `json:"plan_hash"`
-	Destructive          bool   `json:"destructive"`
-	DestructiveConfirmed bool   `json:"destructive_confirmed"`
+	ID                   string  `json:"id"`
+	PlanHash             string  `json:"plan_hash"`
+	NewPlanHash          *string `json:"new_plan_hash,omitempty"`
+	Via                  string  `json:"via,omitempty"`
+	Destructive          bool    `json:"destructive"`
+	DestructiveConfirmed bool    `json:"destructive_confirmed"`
+}
+
+// ApprovalTrigger describes what caused an approval invalidation event.
+type ApprovalTrigger struct {
+	AuthContext string `json:"auth_context"`
+	Operation   string `json:"operation"`
 }
 
 // ApprovalInput describes an approval event. The actor must be an operator.
 type ApprovalInput struct {
-	ProjectID  uuid.UUID
-	Actor      Actor
-	Operation  ApprovalOperation
-	Candidates []ApprovalCandidate
-	Classes    []string
-	Reason     string
+	ProjectID             uuid.UUID
+	Actor                 Actor
+	Operation             ApprovalOperation
+	Candidates            []ApprovalCandidate
+	RequestedCandidateIDs []string
+	Classes               []string
+	Reason                string
+	Trigger               *ApprovalTrigger
 }
 
 func (in ApprovalInput) validate() error {

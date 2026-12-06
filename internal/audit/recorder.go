@@ -106,7 +106,13 @@ func (r *Recorder) record(ctx context.Context, q DBTX, projectID uuid.UUID, typ 
 	}
 	pm, err := r.masker.ForProject(ctx, projectID)
 	if err != nil {
-		return uuid.Nil, r.fail(typ, projectID, id, "masking", err)
+		if typ != TypeStateTransition {
+			return uuid.Nil, r.fail(typ, projectID, id, "masking", err)
+		}
+		// State transitions carry only state names and domain failure codes;
+		// allow transitioning to failed (e.g. credentials_unavailable) or
+		// cancelled even when stored project secrets cannot be decrypted.
+		pm = mask.WithSecrets(nil)
 	}
 	summary, detail := build(pm)
 	if occurredAt.IsZero() {
@@ -160,6 +166,9 @@ func (r *Recorder) RecordScopeDecision(ctx context.Context, q DBTX, in ScopeDeci
 			"hop":      in.Hop,
 			"attempt":  in.Attempt,
 		}
+		if in.CandidateID != "" {
+			summary["candidate_id"] = in.CandidateID
+		}
 		matched := make([]any, 0, len(in.MatchedCIDRs))
 		for _, m := range in.MatchedCIDRs {
 			matched = append(matched, map[string]any{"ip": m.IP, "cidr": m.CIDR})
@@ -170,6 +179,12 @@ func (r *Recorder) RecordScopeDecision(ctx context.Context, q DBTX, in ScopeDeci
 			"pinned_ips":             nonNilStrings(in.PinnedIPs),
 			"matched_entry":          in.MatchedEntry,
 			"matched_internal_cidrs": matched,
+		}
+		if in.CandidateID != "" {
+			detail["candidate_id"] = in.CandidateID
+		}
+		if in.AuthCtx != "" {
+			detail["auth_ctx"] = in.AuthCtx
 		}
 		return summary, detail
 	})
@@ -229,12 +244,24 @@ func (r *Recorder) RecordApproval(ctx context.Context, q DBTX, in ApprovalInput)
 		candidates := make([]any, 0, len(in.Candidates))
 		for _, c := range in.Candidates {
 			ids = append(ids, c.ID)
-			candidates = append(candidates, map[string]any{
+			entry := map[string]any{
 				"id":                    c.ID,
 				"plan_hash":             c.PlanHash,
 				"destructive":           c.Destructive,
 				"destructive_confirmed": c.DestructiveConfirmed,
-			})
+			}
+			if c.Via != "" {
+				entry["via"] = c.Via
+			}
+			if in.Operation == ApprovalInvalidated {
+				entry["previous_plan_hash"] = c.PlanHash
+				if c.NewPlanHash != nil {
+					entry["new_plan_hash"] = *c.NewPlanHash
+				} else {
+					entry["new_plan_hash"] = nil
+				}
+			}
+			candidates = append(candidates, entry)
 		}
 		summary := map[string]any{
 			"operation":     string(in.Operation),
@@ -246,6 +273,18 @@ func (r *Recorder) RecordApproval(ctx context.Context, q DBTX, in ApprovalInput)
 			"candidates": candidates,
 			"classes":    nonNilStrings(in.Classes),
 			"reason":     in.Reason,
+		}
+		if len(in.RequestedCandidateIDs) > 0 || len(in.Classes) > 0 {
+			detail["requested"] = map[string]any{
+				"candidates": nonNilStrings(in.RequestedCandidateIDs),
+				"classes":    nonNilStrings(in.Classes),
+			}
+		}
+		if in.Trigger != nil {
+			detail["trigger"] = map[string]any{
+				"auth_context": in.Trigger.AuthContext,
+				"operation":    in.Trigger.Operation,
+			}
 		}
 		return summary, detail
 	})

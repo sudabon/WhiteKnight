@@ -44,6 +44,24 @@ func (s Severity) Valid() bool {
 	}
 }
 
+// Rank returns a comparable numeric rank for s (info=1 .. critical=5, invalid=0).
+func (s Severity) Rank() int {
+	switch s {
+	case SeverityInfo:
+		return 1
+	case SeverityLow:
+		return 2
+	case SeverityMedium:
+		return 3
+	case SeverityHigh:
+		return 4
+	case SeverityCritical:
+		return 5
+	default:
+		return 0
+	}
+}
+
 func (s Severity) MarshalJSON() ([]byte, error) {
 	if !s.Valid() {
 		return nil, fmt.Errorf("invalid severity %q", s)
@@ -98,8 +116,30 @@ type EndpointRef struct {
 	ID string `json:"id"`
 }
 
+// DataFlowSourceKind identifies where an input entering a DataFlow came from.
+const (
+	SourceKindPath    = "path"
+	SourceKindQuery   = "query"
+	SourceKindHeader  = "header"
+	SourceKindCookie  = "cookie"
+	SourceKindBody    = "body"
+	SourceKindUnknown = "unknown"
+)
+
+// DataFlowSource describes the untrusted input entering a hotspot DataFlow.
+type DataFlowSource struct {
+	Kind     string          `json:"kind"`
+	Name     string          `json:"name,omitempty"`
+	Location *SourceLocation `json:"location,omitempty"`
+}
+
+// DataFlow represents a static-analysis hotspot linking an input source to a sink.
 type DataFlow struct {
+	ID         string         `json:"id,omitempty"`
 	Class      VulnClass      `json:"class"`
+	RuleID     string         `json:"rule_id,omitempty"`
 	EndpointID string         `json:"endpoint_id,omitempty"`
 	Sink       SourceLocation `json:"sink"`
+	SinkKind   string         `json:"sink_kind,omitempty"`
+	Source     DataFlowSource `json:"source"`
 }

@@ -1,0 +1,185 @@
+{
+  "version": "1.99.0",
+  "results": [
+    {
+      "check_id": "tmp.builtin.test-search",
+      "path": "src/main.go",
+      "start": {
+        "line": 3,
+        "col": 1,
+        "offset": 35
+      },
+      "end": {
+        "line": 6,
+        "col": 2,
+        "offset": 153
+      },
+      "extra": {
+        "metavars": {
+          "$NAME": {
+            "start": {
+              "line": 3,
+              "col": 6,
+              "offset": 40
+            },
+            "end": {
+              "line": 3,
+              "col": 14,
+              "offset": 48
+            },
+            "abstract_content": "getOrder"
+          }
+        },
+        "message": "func",
+        "metadata": {
+          "whiteknight": {
+            "kind": "funcdef",
+            "rule_id": "wk-go-funcdef"
+          }
+        },
+        "severity": "INFO",
+        "lines": "requires login"
+      }
+    },
+    {
+      "check_id": "tmp.checks.test-sqli",
+      "path": "src/main.go",
+      "start": {
+        "line": 5,
+        "col": 5,
+        "offset": 102
+      },
+      "end": {
+        "line": 5,
+        "col": 54,
+        "offset": 151
+      },
+      "extra": {
+        "metavars": {
+          "$C": {
+            "start": {
+              "line": 4,
+              "col": 11,
+              "offset": 84
+            },
+            "end": {
+              "line": 4,
+              "col": 12,
+              "offset": 85
+            },
+            "abstract_content": "c"
+          },
+          "$DB": {
+            "start": {
+              "line": 5,
+              "col": 5,
+              "offset": 102
+            },
+            "end": {
+              "line": 5,
+              "col": 7,
+              "offset": 104
+            },
+            "abstract_content": "db"
+          },
+          "$Q": {
+            "start": {
+              "line": 5,
+              "col": 14,
+              "offset": 111
+            },
+            "end": {
+              "line": 5,
+              "col": 53,
+              "offset": 150
+            },
+            "abstract_content": "\"SELECT * FROM orders WHERE id = \"+id"
+          }
+        },
+        "message": "sqli",
+        "metadata": {
+          "whiteknight": {
+            "class": "injection_sqli",
+            "rule_id": "test-sqli"
+          }
+        },
+        "severity": "ERROR",
+        "lines": "requires login",
+        "dataflow_trace": {
+          "taint_source": [
+            "CliLoc",
+            [
+              {
+                "path": "src/main.go",
+                "start": {
+                  "line": 4,
+                  "col": 11,
+                  "offset": 84
+                },
+                "end": {
+                  "line": 4,
+                  "col": 24,
+                  "offset": 97
+                }
+              },
+              "c.Param(\"id\")"
+            ]
+          ],
+          "intermediate_vars": [
+            {
+              "location": {
+                "path": "src/main.go",
+                "start": {
+                  "line": 4,
+                  "col": 5,
+                  "offset": 78
+                },
+                "end": {
+                  "line": 4,
+                  "col": 7,
+                  "offset": 80
+                }
+              },
+              "content": "id"
+            }
+          ],
+          "taint_sink": [
+            "CliLoc",
+            [
+              {
+                "path": "src/main.go",
+                "start": {
+                  "line": 5,
+                  "col": 5,
+                  "offset": 102
+                },
+                "end": {
+                  "line": 5,
+                  "col": 54,
+                  "offset": 151
+                }
+              },
+              "db.Query(\"SELECT * FROM orders WHERE id = \" + id)"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": 3,
+      "level": "warn",
+      "type": ["PartialParsing", []],
+      "message": "Syntax error at line 1",
+      "path": "src/broken.go",
+      "spans": [
+        {
+          "file": "src/broken.go",
+          "start": { "line": 1, "col": 1, "offset": 0 },
+          "end": { "line": 1, "col": 10, "offset": 9 }
+        }
+      ]
+    }
+  ]
+}

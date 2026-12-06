@@ -1,6 +1,9 @@
-.PHONY: build test lint lint-selftest run
+.PHONY: build test lint lint-selftest run semgrep-version
 
 GOLANGCI_LINT ?= $(shell command -v golangci-lint 2>/dev/null || echo "$(shell go env GOPATH)/bin/golangci-lint")
+
+semgrep-version:
+	@awk -F'==' '/^semgrep==/{sub(/ .*/, "", $$2); print $$2; exit}' build/semgrep/requirements.txt
 
 build:
 	@mkdir -p bin

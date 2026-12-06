@@ -13,11 +13,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/labstack/echo/v4"
 
+	"github.com/sudabon/whiteknight/internal/approval"
 	"github.com/sudabon/whiteknight/internal/audit"
 	"github.com/sudabon/whiteknight/internal/auth"
+	"github.com/sudabon/whiteknight/internal/authctx"
 	"github.com/sudabon/whiteknight/internal/blob"
 	"github.com/sudabon/whiteknight/internal/checks"
 	"github.com/sudabon/whiteknight/internal/checks/builtin"
@@ -25,43 +28,64 @@ import (
 	"github.com/sudabon/whiteknight/internal/crypto"
 	"github.com/sudabon/whiteknight/internal/db"
 	"github.com/sudabon/whiteknight/internal/intake"
+	"github.com/sudabon/whiteknight/internal/investigation"
 	"github.com/sudabon/whiteknight/internal/jobs"
 	"github.com/sudabon/whiteknight/internal/llm"
 	"github.com/sudabon/whiteknight/internal/mask"
+	"github.com/sudabon/whiteknight/internal/normalize"
+	"github.com/sudabon/whiteknight/internal/normalize/llmadapter"
+	"github.com/sudabon/whiteknight/internal/plan"
 	"github.com/sudabon/whiteknight/internal/project"
 	"github.com/sudabon/whiteknight/internal/server"
+	"github.com/sudabon/whiteknight/internal/static"
+	"github.com/sudabon/whiteknight/internal/tools/semgrep"
 	"github.com/sudabon/whiteknight/internal/transport"
+	"github.com/sudabon/whiteknight/internal/verify"
 )
 
 const httpReadHeaderTimeout = 10 * time.Second
 
 // app holds all initialized runtime components for the serve subcommand.
 type app struct {
-	cfg      config.Config
-	logger   *slog.Logger
-	pool     *pgxpool.Pool
-	blobs    *blob.LocalFS
-	envelope *crypto.Envelope
-	projects *project.Service
-	recorder *audit.Recorder
-	gate     *transport.Gate
+	cfg          config.Config
+	logger       *slog.Logger
+	pool         *pgxpool.Pool
+	blobs        *blob.LocalFS
+	envelope     *crypto.Envelope
+	projects     *project.Service
+	authContexts *authctx.Service
+	recorder     *audit.Recorder
+	gate         *transport.Gate
 	// llmGateway is the only path to the LLM (normalization, oracle assistance,
 	// and report writing receive it as llm.Gateway).
-	llmGateway llm.Gateway
-	registry   *checks.Registry
-	runner     *jobs.Runner
-	echo       *echo.Echo
-	httpSrv    *http.Server
-	listener   net.Listener
+	llmGateway    llm.Gateway
+	registry      *checks.Registry
+	staticRepo    *static.Repository
+	candidateRepo *investigation.CandidateRepository
+	planRepo      *plan.Repository
+	approvalRepo  *approval.Repository
+	planningStep  *plan.PlanningStep
+	replanner     *plan.Replanner
+	approvalSvc   *approval.Service
+	pipeline      *investigation.Pipeline
+	verifyRepo    *verify.Repository
+	verifyJob     *verify.Job
+	auditStore    *audit.Store
+	usageRepo     *llm.UsageRepo
+	runner        *jobs.Runner
+	echo          *echo.Echo
+	httpSrv       *http.Server
+	listener      net.Listener
 }
 
 type bootOptions struct {
 	registerJobs func(r *jobs.Runner)
-	checks       []checks.Check // nil uses the built-in list.
+	checks       []checks.Check           // nil uses the built-in list.
+	postSteps    []investigation.PostStep // optional post-investigation steps.
 }
 
 // bootApp initializes all engine components in the required startup order:
-// Check registry -> config -> logger -> DB -> migrations -> recovery -> job runner -> HTTP listener.
+// Check registry -> static rule validation -> config -> logger -> DB -> migrations -> recovery -> job runner -> HTTP listener.
 func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut io.Writer, opts bootOptions) (*app, error) {
 	checkList := opts.checks
 	if checkList == nil {
@@ -70,6 +94,14 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	registry, err := checks.NewRegistry(checkList...)
 	if err != nil {
 		return nil, fmt.Errorf("register checks: %w", err)
+	}
+	regChecks := make([]checks.Check, 0, len(registry.List()))
+	for _, r := range registry.List() {
+		regChecks = append(regChecks, r.Check)
+	}
+	compiledRules, err := static.CompileBuiltinAndProviders(static.CollectProviderRules(regChecks))
+	if err != nil {
+		return nil, fmt.Errorf("validate static rules: %w", err)
 	}
 
 	// 1. Config, operators, KEKs, and BlobStore validation (fail closed before opening ports).
@@ -142,16 +174,19 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 		_ = blobStore.Close()
 		return nil, fmt.Errorf("reconcile source intake: %w", err)
 	}
-	// Audit trail: every state transition (including startup recovery below) is
-	// recorded in the transition's own transaction. Registered secrets come from
-	// auth contexts (#9); until then no project secrets exist.
-	masker := mask.New(mask.NoSecrets{})
+	// Audit trail and authentication contexts: every state transition (including
+	// startup recovery below) is recorded in the transition's own transaction, and
+	// registered (including soft-deleted) auth context secrets feed the masker.
 	auditStore := audit.NewStore(envelope)
+	projectSvc := project.NewService(pool)
+	authctxSvc := authctx.NewService(pool, envelope, projectSvc, nil, authctx.WithLogger(logger))
+	masker := mask.New(authctxSvc)
 	recorder := audit.NewRecorder(auditStore, masker,
 		audit.WithMaxBodyBytes(cfg.Sender.MaxBodyBytes),
 		audit.WithLogger(logger),
 	)
-	projectSvc := project.NewService(pool, project.WithTransitionHooks(audit.NewTransitionHook(recorder)))
+	authctxSvc.SetAuditor(recorder)
+	projectSvc.AddTransitionHook(audit.NewTransitionHook(recorder))
 	// The Scope Gate is the only sender to diagnosis targets (used by #11 onwards).
 	gate := transport.NewGate(projectSvc.Repository(), recorder, pool,
 		transport.WithOptions(transport.OptionsFromConfig(cfg.Sender)),
@@ -177,6 +212,82 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	)
 	projectSvc.SetJobCanceller(runner)
 
+	semgrepRunner := semgrep.NewRunner(cfg.Static, semgrep.NewAuditAdapter(recorder, pool))
+	staticAnalyzer := static.NewAnalyzer(cfg.Static, semgrepRunner, compiledRules)
+	staticRepo := static.NewRepository(pool)
+	candidateRepo := investigation.NewCandidateRepository(pool)
+	normalizer := &normalize.Normalizer{
+		Limits: cfg.Normalize,
+		LLM:    llmadapter.New(llmGateway, llmCfg),
+	}
+	planRepo := plan.NewRepository(pool)
+	approvalRepo := approval.NewRepository(pool)
+	scopeChecker := plan.ScopeCheckerFunc(func(pCtx context.Context, projectID uuid.UUID, rawURL string) (bool, string, error) {
+		d, pErr := gate.Precheck(pCtx, projectID, rawURL)
+		if pErr != nil {
+			return false, "", pErr
+		}
+		return d.Allowed, d.Reason, nil
+	})
+	planner := plan.NewPlanner(
+		registry,
+		scopeChecker,
+		plan.WithPlanTimeout(cfg.Plan.PlanTimeout),
+		plan.WithPlannerLogger(logger),
+	)
+	planningStep := plan.NewPlanningStep(projectSvc, authctxSvc, planner, planRepo)
+	replanner := plan.NewReplanner(
+		authctxSvc,
+		planner,
+		planRepo,
+		approvalRepo,
+		recorder,
+		plan.WithReplanTimeout(cfg.Plan.ReplanTimeout),
+	)
+	authctxSvc.RegisterChangeHook(replanner)
+
+	pipeline := investigation.NewPipeline(investigation.Deps{
+		Projects:       projectSvc,
+		Sources:        sourceIntake.Sources(pool),
+		Normalizer:     normalizer,
+		Analyzer:       staticAnalyzer,
+		StaticRepo:     staticRepo,
+		CandidateRepo:  candidateRepo,
+		Registry:       registry,
+		ProposeTimeout: cfg.Static.ProposeTimeout,
+		Logger:         logger,
+	})
+	if regErr := pipeline.RegisterPostStep(planningStep); regErr != nil {
+		pool.Close()
+		_ = blobStore.Close()
+		return nil, fmt.Errorf("register verification planning post step: %w", regErr)
+	}
+	for _, step := range opts.postSteps {
+		if regErr := pipeline.RegisterPostStep(step); regErr != nil {
+			pool.Close()
+			_ = blobStore.Close()
+			return nil, fmt.Errorf("register investigation post step: %w", regErr)
+		}
+	}
+	runner.Register(investigation.JobKindInvestigate, pipeline.HandleJob)
+
+	verifyRepo := verify.NewRepository(pool, envelope, masker)
+	verifyJob := verify.NewJob(verify.JobDeps{
+		Pool:             pool,
+		Projects:         projectSvc,
+		StaticRepo:       staticRepo,
+		AuthContexts:     authctxSvc,
+		Gate:             gate,
+		Recorder:         recorder,
+		Registry:         registry,
+		Repo:             verifyRepo,
+		LLM:              llmGateway,
+		Masker:           masker,
+		CandidateTimeout: cfg.Verify.CandidateTimeout,
+		Logger:           logger,
+	})
+	runner.Register(verify.JobKindVerify, verifyJob.HandleJob)
+
 	if opts.registerJobs != nil {
 		opts.registerJobs(runner)
 	}
@@ -192,6 +303,12 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 
 	// 7. Assemble HTTP server and bind listener
 	projectHandler := project.NewHandler(projectSvc, sourceIntake)
+	authctxHandler := authctx.NewHandler(authctxSvc)
+	investigateHandler := investigation.NewHandler(pool, projectSvc, runner)
+	candidateView := approval.NewViewBuilder(pool, planRepo, approvalRepo, authctxSvc, masker, registry)
+	approvalSvc := approval.NewService(pool, projectSvc, planRepo, approvalRepo, recorder, registry)
+	approvalHandler := approval.NewHandler(candidateView, approvalSvc)
+	verifyHandler := verify.NewHandler(pool, projectSvc, runner, verifyRepo)
 	auditHandler := audit.NewHandler(auditStore, pool, masker)
 	llmUsageHandler := llm.NewUsageHandler(usageRepo, llmCfg, pricing)
 	e := server.New(server.Deps{
@@ -200,6 +317,10 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 		DB:     pool,
 		RegisterRoutes: []func(*echo.Group){
 			projectHandler.RegisterRoutes,
+			authctxHandler.RegisterRoutes,
+			investigateHandler.RegisterRoutes,
+			approvalHandler.RegisterRoutes,
+			verifyHandler.RegisterRoutes,
 			auditHandler.RegisterRoutes,
 			llmUsageHandler.RegisterRoutes,
 		},
@@ -228,20 +349,33 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	}
 
 	return &app{
-		cfg:        cfg,
-		logger:     logger,
-		pool:       pool,
-		blobs:      blobStore,
-		envelope:   envelope,
-		projects:   projectSvc,
-		recorder:   recorder,
-		gate:       gate,
-		llmGateway: llmGateway,
-		registry:   registry,
-		runner:     runner,
-		echo:       e,
-		httpSrv:    httpSrv,
-		listener:   ln,
+		cfg:           cfg,
+		logger:        logger,
+		pool:          pool,
+		blobs:         blobStore,
+		envelope:      envelope,
+		projects:      projectSvc,
+		authContexts:  authctxSvc,
+		recorder:      recorder,
+		gate:          gate,
+		llmGateway:    llmGateway,
+		registry:      registry,
+		staticRepo:    staticRepo,
+		candidateRepo: candidateRepo,
+		planRepo:      planRepo,
+		approvalRepo:  approvalRepo,
+		planningStep:  planningStep,
+		replanner:     replanner,
+		approvalSvc:   approvalSvc,
+		pipeline:      pipeline,
+		verifyRepo:    verifyRepo,
+		verifyJob:     verifyJob,
+		auditStore:    auditStore,
+		usageRepo:     usageRepo,
+		runner:        runner,
+		echo:          e,
+		httpSrv:       httpSrv,
+		listener:      ln,
 	}, nil
 }
 

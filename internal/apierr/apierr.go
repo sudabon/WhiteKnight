@@ -6,14 +6,16 @@ import (
 )
 
 const (
-	CodeUnauthorized     = "unauthorized"
-	CodeOutOfScope       = "out_of_scope"
-	CodeNotFound         = "not_found"
-	CodeMethodNotAllowed = "method_not_allowed"
-	CodeInvalidState     = "invalid_state"
-	CodeAlreadyExists    = "already_exists"
-	CodeInvalidRequest   = "invalid_request"
-	CodeInternalError    = "internal_error"
+	CodeUnauthorized        = "unauthorized"
+	CodeOutOfScope          = "out_of_scope"
+	CodeNotFound            = "not_found"
+	CodeMethodNotAllowed    = "method_not_allowed"
+	CodeInvalidState        = "invalid_state"
+	CodeAlreadyExists       = "already_exists"
+	CodeInvalidRequest      = "invalid_request"
+	CodeApprovalRejected    = "approval_rejected"
+	CodeUnsupportedAuthKind = "unsupported_auth_kind"
+	CodeInternalError       = "internal_error"
 )
 
 // Detail describes a single field-level validation error for 422 responses.
@@ -86,6 +88,16 @@ func AlreadyExists(message string) *Error {
 // InvalidRequest returns a 422 invalid_request error with optional field details.
 func InvalidRequest(message string, details ...Detail) *Error {
 	return New(http.StatusUnprocessableEntity, CodeInvalidRequest, message, details...)
+}
+
+// ApprovalRejected returns a 422 approval_rejected error with element-level details.
+func ApprovalRejected(message string, details ...Detail) *Error {
+	return New(http.StatusUnprocessableEntity, CodeApprovalRejected, message, details...)
+}
+
+// UnsupportedAuthKind returns a 422 unsupported_auth_kind error with optional field details.
+func UnsupportedAuthKind(message string, details ...Detail) *Error {
+	return New(http.StatusUnprocessableEntity, CodeUnsupportedAuthKind, message, details...)
 }
 
 // Internal returns a generic 500 internal_error response without exposing internals.

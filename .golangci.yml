@@ -44,6 +44,28 @@ linters:
           deny:
             - pkg: 'os/exec$'
               desc: source intake must never execute uploaded files
+        no-active-transport-in-investigation:
+          files:
+            - '${config-path}/internal/investigation/*.go'
+            - '${config-path}/internal/investigation/**/*.go'
+            - '${config-path}/internal/static/*.go'
+            - '${config-path}/internal/static/**/*.go'
+            - '${config-path}/internal/tools/semgrep/*.go'
+            - '${config-path}/internal/tools/semgrep/**/*.go'
+          deny:
+            - pkg: github.com/sudabon/whiteknight/internal/transport
+              desc: investigation and static analysis must never import internal/transport (no active requests during investigation)
+        no-transport-or-llm-in-plan-and-approval:
+          files:
+            - '${config-path}/internal/plan/*.go'
+            - '${config-path}/internal/plan/**/*.go'
+            - '${config-path}/internal/approval/*.go'
+            - '${config-path}/internal/approval/**/*.go'
+          deny:
+            - pkg: github.com/sudabon/whiteknight/internal/transport
+              desc: verification planning and approval must never import internal/transport (no active requests)
+            - pkg: github.com/sudabon/whiteknight/internal/llm
+              desc: verification planning and approval must never import internal/llm (deterministic planning only)
     forbidigo:
       # Match by resolved package so renamed imports cannot bypass the rules.
       analyze-types: true

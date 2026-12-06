@@ -39,6 +39,9 @@ type Config struct {
 	Intake            Intake
 	Sender            Sender
 	Normalize         Normalize
+	Static            StaticAnalysis
+	Plan              Plan
+	Verify            Verify
 }
 
 // Load reads and validates configuration from the process environment.
@@ -139,6 +142,18 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	if err != nil {
 		errs = append(errs, err)
 	}
+	staticCfg, err := loadStaticAnalysis(get)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	planCfg, err := loadPlan(get)
+	if err != nil {
+		errs = append(errs, err)
+	}
+	verifyCfg, err := loadVerify(get)
+	if err != nil {
+		errs = append(errs, err)
+	}
 
 	if len(errs) > 0 {
 		return Config{}, errors.Join(errs...)
@@ -158,6 +173,9 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		Intake:            intake,
 		Sender:            sender,
 		Normalize:         normalize,
+		Static:            staticCfg,
+		Plan:              planCfg,
+		Verify:            verifyCfg,
 	}, nil
 }
 

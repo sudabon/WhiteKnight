@@ -101,6 +101,12 @@ func candidateIdentityOf(c Candidate) candidateIdentity {
 	}
 }
 
+// CandidateID deterministically derives a candidate's identifier from its
+// class, endpoint ID, source location (file and line), and discriminator.
+func CandidateID(c Candidate) string {
+	return candidateID(candidateIdentityOf(c))
+}
+
 func candidateID(key candidateIdentity) string {
 	var data []byte
 	for _, value := range []string{string(key.class), key.endpointID, key.file, strconv.Itoa(key.line), key.discriminator} {

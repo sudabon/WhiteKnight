@@ -17,6 +17,20 @@ func (t Timestamp) MarshalJSON() ([]byte, error) {
 	return json.Marshal(time.Time(t).UTC().Format(rfc3339MillisLayout))
 }
 
+// UnmarshalJSON decodes a JSON RFC 3339 timestamp string into Timestamp.
+func (t *Timestamp) UnmarshalJSON(data []byte) error {
+	var s string
+	if err := json.Unmarshal(data, &s); err != nil {
+		return err
+	}
+	parsed, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil {
+		return err
+	}
+	*t = Timestamp(parsed.UTC())
+	return nil
+}
+
 // Time returns the underlying time.Time in UTC.
 func (t Timestamp) Time() time.Time {
 	return time.Time(t).UTC()
