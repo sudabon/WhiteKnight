@@ -1,0 +1,361 @@
+{
+  "schema_version": "1.0",
+  "generation": 1,
+  "generated_at": "2026-12-04T09:00:00.000Z",
+  "generated_by": "alice",
+  "engine_version": "0.1.0",
+  "project": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "name": "shop-api",
+    "start_url": "https://api.example.com",
+    "allowed_api_domains": [
+      "api.example.com"
+    ],
+    "verification_started_at": "2026-12-04T08:15:00.000Z",
+    "verification_finished_at": "2026-12-04T08:25:00.000Z"
+  },
+  "summary": {
+    "vulnerable": 1,
+    "inconclusive": 1,
+    "not_vulnerable": 1,
+    "by_class": [
+      {
+        "class": "bola",
+        "vulnerable": 1,
+        "inconclusive": 0,
+        "not_vulnerable": 1
+      },
+      {
+        "class": "injection_sqli",
+        "vulnerable": 0,
+        "inconclusive": 1,
+        "not_vulnerable": 0
+      }
+    ],
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0,
+      "none": 0
+    }
+  },
+  "findings": [
+    {
+      "candidate_id": "bola-order-1",
+      "verdict": "vulnerable",
+      "class": "bola",
+      "class_name": "オブジェクトレベルの認可不備 (BOLA)",
+      "severity": {
+        "rating": "medium",
+        "basis": "cvss_v3.1_guideline",
+        "cvss": {
+          "version": "3.1",
+          "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N",
+          "base_score": 6.5
+        },
+        "note": "クラス別テンプレートに基づく CVSS v3.1 基本評価の目安であり、対象環境に固有の評価ではありません。"
+      },
+      "endpoint": {
+        "id": "GET /orders/{id}",
+        "method": "GET",
+        "path": "/orders/{id}"
+      },
+      "source": {
+        "file": "handler.go",
+        "line": 42
+      },
+      "handler": {
+        "file": "handler.go",
+        "line": 40
+      },
+      "rationale": "no owner check on order lookup",
+      "reasoning": "userB accessed userA order #2 with HTTP 200",
+      "inconclusive_reason": null,
+      "verification_note": null,
+      "evidence": {
+        "available": true,
+        "error": null,
+        "exchanges": [
+          {
+            "seq": 1,
+            "auth_context": "anonymous",
+            "plan_index": 0,
+            "audit_event_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "started_at": "2026-12-04T08:16:00.000Z",
+            "duration_ms": 10,
+            "request": {
+              "method": "GET",
+              "url": "https://api.example.com/orders/2",
+              "headers": [],
+              "body": null
+            },
+            "response": {
+              "status": 401,
+              "headers": [],
+              "body": {
+                "encoding": "utf8",
+                "content": "{\"error\":\"unauthorized\"}",
+                "truncated": false,
+                "omitted_reason": null
+              }
+            },
+            "error": null
+          },
+          {
+            "seq": 2,
+            "auth_context": "userB",
+            "plan_index": 0,
+            "audit_event_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+            "started_at": "2026-12-04T08:16:01.000Z",
+            "duration_ms": 12,
+            "request": {
+              "method": "GET",
+              "url": "https://api.example.com/orders/2",
+              "headers": [],
+              "body": null
+            },
+            "response": {
+              "status": 200,
+              "headers": [],
+              "body": {
+                "encoding": "utf8",
+                "content": "{\"id\":2,\"owner\":\"userA\"}",
+                "truncated": false,
+                "omitted_reason": null
+              }
+            },
+            "error": null
+          }
+        ]
+      },
+      "reproduction": [
+        {
+          "step": 1,
+          "description": "fetch userA order",
+          "auth_context": "anonymous",
+          "curl": "curl --globoff --path-as-is --proto '=http,https' --silent --show-error --include \\\n  --request 'GET' \\\n  'https://api.example.com/orders/2'",
+          "note": null,
+          "observed": {
+            "status": 401,
+            "duration_ms": 10,
+            "error": null
+          }
+        },
+        {
+          "step": 2,
+          "description": "fetch userA order",
+          "auth_context": "userB",
+          "curl": "curl --globoff --path-as-is --proto '=http,https' --silent --show-error --include \\\n  --request 'GET' \\\n  --header 'Authorization: {{auth:userB}}' \\\n  'https://api.example.com/orders/2'",
+          "note": null,
+          "observed": {
+            "status": 200,
+            "duration_ms": 12,
+            "error": null
+          }
+        }
+      ],
+      "remediation": {
+        "template": {
+          "title": "オブジェクトレベルの認可チェックをサーバ側で強制する",
+          "summary": "オブジェクトを取得・操作するすべてのハンドラで、要求主体とオブジェクトの所有者・テナントの一致をサーバ側で検証してください。",
+          "actions": [
+            "要求されたオブジェクト ID に対して、認証済み主体（所有者・テナント）が操作権限を持つことをサーバ側で必ず検証する。",
+            "データアクセス層のクエリ条件に所有者 ID やテナント ID を組み込み、ハンドラごとの認可漏れを防ぐ。",
+            "別ユーザ所有のオブジェクトへのアクセスが拒否（403 または 404）される自動テストを追加する。"
+          ],
+          "references": [
+            {
+              "id": "CWE-639",
+              "url": "https://cwe.mitre.org/data/definitions/639.html"
+            },
+            {
+              "id": "OWASP API Security Top 10 2023 API1",
+              "url": "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/"
+            }
+          ]
+        },
+        "llm": {
+          "status": "disabled",
+          "text": null,
+          "disclaimer": null
+        }
+      }
+    }
+  ],
+  "inconclusive_findings": [
+    {
+      "candidate_id": "sqli-search-1",
+      "verdict": "inconclusive",
+      "class": "injection_sqli",
+      "class_name": "SQL インジェクション",
+      "severity": {
+        "rating": "high",
+        "basis": "tentative",
+        "cvss": null,
+        "note": "判定保留のため候補の暫定重大度を使用しています（CVSS 評価ではなく目安です）。"
+      },
+      "endpoint": {
+        "id": "GET /search",
+        "method": "GET",
+        "path": "/search"
+      },
+      "source": {
+        "file": "search.go",
+        "line": 18
+      },
+      "handler": {
+        "file": "search.go",
+        "line": 12
+      },
+      "rationale": "raw SQL concat",
+      "reasoning": "baseline timed out",
+      "inconclusive_reason": {
+        "code": "verify_timeout",
+        "message": "動的検証がタイムアウトしたため判定を保留しました。"
+      },
+      "verification_note": {
+        "origin": "llm",
+        "text": "verify query latency manually",
+        "model": "fake-llm-1",
+        "disclaimer": "この注記は動的検証時に LLM により生成された参考情報であり、脆弱性の判定ではありません。"
+      },
+      "evidence": {
+        "available": true,
+        "error": null,
+        "exchanges": [
+          {
+            "seq": 1,
+            "auth_context": "anonymous",
+            "plan_index": null,
+            "audit_event_id": null,
+            "started_at": "2026-12-04T08:17:00.000Z",
+            "duration_ms": 5000,
+            "request": {
+              "method": "GET",
+              "url": "https://api.example.com/search?q=1",
+              "headers": [],
+              "body": null
+            },
+            "response": null,
+            "error": "timeout"
+          }
+        ]
+      },
+      "reproduction": [
+        {
+          "step": 1,
+          "description": "GET https://api.example.com/search?q=1 (anonymous)",
+          "auth_context": "anonymous",
+          "curl": "curl --globoff --path-as-is --proto '=http,https' --silent --show-error --include \\\n  --request 'GET' \\\n  'https://api.example.com/search?q=1'",
+          "note": null,
+          "observed": {
+            "status": null,
+            "duration_ms": 5000,
+            "error": "timeout"
+          }
+        }
+      ],
+      "remediation": {
+        "template": {
+          "title": "パラメータ化クエリを使用し SQL 文字列連結を廃止する",
+          "summary": "入力値をパラメータ化クエリ（プレースホルダ）で渡し、SQL 文の文字列連結をやめてください。",
+          "actions": [
+            "すべての外部入力を SQL 文字列へ連結せず、DB ドライバや ORM のパラメータ化クエリ（プレースホルダ）でバインドする。",
+            "列名・テーブル名・ソート順などバインドできない識別子は、厳密な許可リスト（allowlist）で検証する。",
+            "DB 接続アカウントに最小権限を適用し、データベースの内部エラー詳細を応答に含めない。"
+          ],
+          "references": [
+            {
+              "id": "CWE-89",
+              "url": "https://cwe.mitre.org/data/definitions/89.html"
+            }
+          ]
+        },
+        "llm": {
+          "status": "disabled",
+          "text": null,
+          "disclaimer": null
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "endpoints_total": 3,
+    "endpoints_with_handler": 2,
+    "warning_counts": [
+      {
+        "code": "endpoint_without_handler",
+        "count": 1
+      },
+      {
+        "code": "unsupported_route_pattern",
+        "count": 1
+      }
+    ],
+    "warnings": [
+      {
+        "code": "unsupported_route_pattern",
+        "message": "dynamic route skipped",
+        "file": "routes.go",
+        "line": 30,
+        "endpoint_id": null
+      },
+      {
+        "code": "endpoint_without_handler",
+        "message": "no handler matched",
+        "file": null,
+        "line": null,
+        "endpoint_id": "GET /reports"
+      }
+    ],
+    "warnings_truncated": false,
+    "candidates": [
+      {
+        "class": "bola",
+        "total": 3,
+        "verified": 2,
+        "vulnerable": 1,
+        "inconclusive": 0,
+        "not_vulnerable": 1
+      },
+      {
+        "class": "injection_sqli",
+        "total": 1,
+        "verified": 1,
+        "vulnerable": 0,
+        "inconclusive": 1,
+        "not_vulnerable": 0
+      }
+    ],
+    "unverified_candidates": [
+      {
+        "candidate_id": "bola-unapproved-1",
+        "class": "bola",
+        "endpoint_id": "GET /reports",
+        "source": {
+          "file": "reports.go",
+          "line": 5
+        },
+        "reason": "not_approved",
+        "reason_code": null,
+        "detail": "候補が承認されなかったため検証されませんでした。"
+      }
+    ]
+  },
+  "placeholders": [
+    {
+      "placeholder": "{{auth:userB}}",
+      "auth_context": "userB",
+      "kind": "bearer",
+      "headers": [
+        "Authorization"
+      ]
+    }
+  ],
+  "notices": [
+    "本レポートに記載された重大度（CVSS v3.1 スコアおよび暫定重大度）はクラス別テンプレート等に基づく目安であり、対象環境に固有のリスク評価ではありません。",
+    "診断カバレッジにおいて未検証の箇所や、非該当（not_vulnerable）とされた箇所であっても、脆弱性が存在しないことを保証するものではありません。",
+    "本レポートに記載された再現手順（curl コマンド例）は、明示的に許可された診断対象に対してのみ実行してください。また、本レポートの配布・共有範囲はオペレータの責任で管理してください。"
+  ]
+}

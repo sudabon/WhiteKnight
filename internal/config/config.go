@@ -43,6 +43,7 @@ type Config struct {
 	Plan              Plan
 	Verify            Verify
 	SQLi              SQLi
+	Report            Report
 }
 
 // Load reads and validates configuration from the process environment.
@@ -159,6 +160,10 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 	if err != nil {
 		errs = append(errs, err)
 	}
+	reportCfg, err := loadReport(get)
+	if err != nil {
+		errs = append(errs, err)
+	}
 
 	if len(errs) > 0 {
 		return Config{}, errors.Join(errs...)
@@ -182,6 +187,7 @@ func LoadFrom(lookup func(string) (string, bool)) (Config, error) {
 		Plan:              planCfg,
 		Verify:            verifyCfg,
 		SQLi:              sqliCfg,
+		Report:            reportCfg,
 	}, nil
 }
 

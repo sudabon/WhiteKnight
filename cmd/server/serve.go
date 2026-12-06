@@ -36,6 +36,7 @@ import (
 	"github.com/sudabon/whiteknight/internal/normalize/llmadapter"
 	"github.com/sudabon/whiteknight/internal/plan"
 	"github.com/sudabon/whiteknight/internal/project"
+	"github.com/sudabon/whiteknight/internal/report"
 	"github.com/sudabon/whiteknight/internal/server"
 	"github.com/sudabon/whiteknight/internal/static"
 	"github.com/sudabon/whiteknight/internal/tools/semgrep"
@@ -70,6 +71,8 @@ type app struct {
 	pipeline      *investigation.Pipeline
 	verifyRepo    *verify.Repository
 	verifyJob     *verify.Job
+	reportStore   *report.Store
+	reportSvc     *report.Service
 	auditStore    *audit.Store
 	usageRepo     *llm.UsageRepo
 	runner        *jobs.Runner
@@ -152,6 +155,7 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	logger := server.NewLogger(logOut, cfg.LogLevel)
 	logger.Info("starting whiteknight engine", "config", cfg.String())
 	logger.Info("llm gateway configuration", "llm", llmCfg, "pricing_entries", len(pricing.Entries))
+	report.CheckRemediationTemplates(registry, logger)
 	if llmCfg.PlaintextAPIKey() {
 		logger.Warn("llm api key is sent in plaintext because " + llm.EnvBaseURL + " uses http; use https unless the endpoint is on a trusted internal network")
 	}
@@ -317,6 +321,33 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	approvalSvc := approval.NewService(pool, projectSvc, planRepo, approvalRepo, recorder, registry)
 	approvalHandler := approval.NewHandler(candidateView, approvalSvc)
 	verifyHandler := verify.NewHandler(pool, projectSvc, runner, verifyRepo)
+	reportStore := report.NewStore(pool, blobStore, envelope)
+	reportCollector := report.NewCollector(report.CollectorDeps{
+		Findings: &reportFindingsAdapter{repo: verifyRepo},
+		Statuses: &reportStatusAdapter{
+			pool:          pool,
+			planRepo:      planRepo,
+			approvalRepo:  approvalRepo,
+			candidateRepo: candidateRepo,
+		},
+		Investigation: &reportInvestigationAdapter{
+			staticRepo:    staticRepo,
+			candidateRepo: candidateRepo,
+		},
+		AuthContexts: &reportAuthInfoAdapter{svc: authctxSvc},
+		Secrets:      authctxSvc,
+		MaxBodyBytes: cfg.Report.MaxBodyBytes,
+	})
+	reportSvc := report.NewService(report.ServiceDeps{
+		Pool:      pool,
+		Projects:  projectSvc,
+		Collector: reportCollector,
+		Store:     reportStore,
+		LLM:       llmGateway,
+		Config:    cfg.Report,
+		Logger:    logger,
+	})
+	reportHandler := report.NewHandler(reportSvc)
 	auditHandler := audit.NewHandler(auditStore, pool, masker)
 	llmUsageHandler := llm.NewUsageHandler(usageRepo, llmCfg, pricing)
 	e := server.New(server.Deps{
@@ -329,6 +360,7 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 			investigateHandler.RegisterRoutes,
 			approvalHandler.RegisterRoutes,
 			verifyHandler.RegisterRoutes,
+			reportHandler.RegisterRoutes,
 			auditHandler.RegisterRoutes,
 			llmUsageHandler.RegisterRoutes,
 		},
@@ -348,6 +380,9 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	// Allow separate budgets for reading, preparing, and committing an upload.
 	for range 2 {
 		writeTimeout += min(cfg.Intake.Timeout, time.Duration(math.MaxInt64)-writeTimeout)
+	}
+	if reportWriteTimeout := cfg.Report.LLMBudget + 30*time.Second; reportWriteTimeout > writeTimeout {
+		writeTimeout = reportWriteTimeout
 	}
 	httpSrv := &http.Server{
 		Handler:           e,
@@ -378,6 +413,8 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 		pipeline:      pipeline,
 		verifyRepo:    verifyRepo,
 		verifyJob:     verifyJob,
+		reportStore:   reportStore,
+		reportSvc:     reportSvc,
 		auditStore:    auditStore,
 		usageRepo:     usageRepo,
 		runner:        runner,

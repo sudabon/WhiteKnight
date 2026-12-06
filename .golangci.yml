@@ -66,6 +66,13 @@ linters:
               desc: verification planning and approval must never import internal/transport (no active requests)
             - pkg: github.com/sudabon/whiteknight/internal/llm
               desc: verification planning and approval must never import internal/llm (deterministic planning only)
+        no-active-transport-in-report:
+          files:
+            - '${config-path}/internal/report/*.go'
+            - '${config-path}/internal/report/**/*.go'
+          deny:
+            - pkg: github.com/sudabon/whiteknight/internal/transport
+              desc: report generation must never import internal/transport (no active requests during report generation)
     forbidigo:
       # Match by resolved package so renamed imports cannot bypass the rules.
       analyze-types: true

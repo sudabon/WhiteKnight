@@ -12,6 +12,7 @@ const (
 	CodeMethodNotAllowed    = "method_not_allowed"
 	CodeInvalidState        = "invalid_state"
 	CodeAlreadyExists       = "already_exists"
+	CodeReportInProgress    = "report_in_progress"
 	CodeInvalidRequest      = "invalid_request"
 	CodeApprovalRejected    = "approval_rejected"
 	CodeUnsupportedAuthKind = "unsupported_auth_kind"
@@ -83,6 +84,11 @@ func InvalidState(message string) *Error {
 // AlreadyExists returns a 409 already_exists error.
 func AlreadyExists(message string) *Error {
 	return New(http.StatusConflict, CodeAlreadyExists, message)
+}
+
+// ReportInProgress returns a 409 report_in_progress error.
+func ReportInProgress(message string) *Error {
+	return New(http.StatusConflict, CodeReportInProgress, message)
 }
 
 // InvalidRequest returns a 422 invalid_request error with optional field details.
