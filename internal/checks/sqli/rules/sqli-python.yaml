@@ -1,0 +1,102 @@
+# SQL injection hotspot rules for Python (DB-API and SQLAlchemy text()).
+#
+# DB-API execute/executemany and SQLAlchemy conn.execute(text(...)) are kept
+# disjoint so a vulnerable call reports a single DataFlow on the execute line.
+rules:
+  - id: wk-sqli-python-dbapi
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Request-derived input reaches a Python DB-API execute call via a
+      dynamically constructed SQL string.
+    metadata:
+      whiteknight:
+        class: injection_sqli
+        sink_kind: sql_query
+    pattern-sources: &py-sources
+      - pattern: request.args.get(...)
+      - pattern: request.args[...]
+      - pattern: request.form.get(...)
+      - pattern: request.form[...]
+      - pattern: request.headers.get(...)
+      - pattern: request.headers[...]
+      - pattern: request.cookies.get(...)
+      - pattern: request.cookies[...]
+      - pattern: request.json[...]
+      - pattern: request.get_json(...)
+      - pattern: $REQ.query_params.get(...)
+      - pattern: $REQ.query_params[...]
+      - pattern: $REQ.path_params.get(...)
+      - pattern: $REQ.path_params[...]
+      - pattern: $REQ.headers.get(...)
+      - pattern: $REQ.headers[...]
+      - pattern: $REQ.cookies.get(...)
+      - pattern: $REQ.cookies[...]
+      - patterns:
+          - pattern-inside: |
+              @$APP.$ROUTE($PATH, ...)
+              def $HANDLER(..., $PARAM, ...):
+                ...
+          - metavariable-regex:
+              metavariable: $ROUTE
+              regex: ^(?:route|get|head|post|put|patch|delete|options|api_route)$
+          - pattern-not-inside:
+              patterns:
+                - pattern-either:
+                    - pattern: |
+                        def $HANDLER(..., $PARAM: $TYPE = $DEFAULT(...), ...):
+                          ...
+                    - pattern: |
+                        def $HANDLER(..., $PARAM = $DEFAULT(...), ...):
+                          ...
+                - metavariable-regex:
+                    metavariable: $DEFAULT
+                    regex: ^(?:[A-Za-z_][\w.]*\.)?(?:Depends|Security)$
+          - pattern-not-inside:
+              patterns:
+                - pattern-either:
+                    - pattern: |
+                        def $HANDLER(..., $PARAM: $TYPE, ...):
+                          ...
+                    - pattern: |
+                        def $HANDLER(..., $PARAM: $TYPE = $VALUE, ...):
+                          ...
+                - metavariable-regex:
+                    metavariable: $TYPE
+                    regex: ^(?:[A-Za-z_][\w.]*\.)?(?:Request|Response|WebSocket|BackgroundTasks)$
+          - focus-metavariable: $PARAM
+    pattern-sanitizers: &py-sanitizers
+      - pattern: int(...)
+      - pattern: float(...)
+      - pattern: bool(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CUR.execute($SQL, ...)
+              - pattern: $CUR.executemany($SQL, ...)
+          - pattern-not: $CUR.execute("...", ...)
+          - pattern-not: $CUR.executemany("...", ...)
+          - pattern-not: $CUR.execute(text(...), ...)
+          - pattern-not: $CUR.execute(sqlalchemy.text(...), ...)
+
+  - id: wk-sqli-python-sqlalchemy
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Request-derived input reaches a SQLAlchemy text() execution via a
+      dynamically constructed SQL string.
+    metadata:
+      whiteknight:
+        class: injection_sqli
+        sink_kind: sql_query
+    pattern-sources: *py-sources
+    pattern-sanitizers: *py-sanitizers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $CONN.execute(text($SQL), ...)
+              - pattern: $CONN.execute(sqlalchemy.text($SQL), ...)
+          - pattern-not: $CONN.execute(text("..."), ...)
+          - pattern-not: $CONN.execute(sqlalchemy.text("..."), ...)

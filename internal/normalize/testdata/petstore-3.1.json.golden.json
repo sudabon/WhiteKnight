@@ -1,0 +1,480 @@
+{
+  "spec_version": "3.1.0",
+  "source_sha256": "4be84eb0a8699373c82bc103151169f3b7819a16e39df4a214b55c97b5e7866b",
+  "normalizer_version": "1.0.0",
+  "endpoints": [
+    {
+      "id": "GET /pets/{petId}",
+      "method": "GET",
+      "path_template": "/pets/{petId}",
+      "operation_id": "getPet",
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "type": "string",
+          "format": "uuid",
+          "required": true,
+          "style": "simple",
+          "explode": false,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "fields",
+          "in": "query",
+          "type": "array",
+          "nullable": true,
+          "required": false,
+          "style": "form",
+          "explode": false,
+          "schema": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "resp_status": "2XX",
+      "resp_media_type": "application/hal+json",
+      "resp_schema": {
+        "ref": "Pet"
+      },
+      "response_statuses": [
+        "2XX"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "oidc",
+              "scopes": [
+                "pets:read"
+              ]
+            }
+          ]
+        ],
+        "origin": "openapi_operation"
+      },
+      "servers": [
+        {
+          "url": "/api/v2/",
+          "resolved_url": "/api/v2/",
+          "base_path": "/api/v2",
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "PATCH /pets/{petId}",
+      "method": "PATCH",
+      "path_template": "/pets/{petId}",
+      "operation_id": "updatePet",
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "style": "simple",
+          "explode": false
+        },
+        {
+          "name": "name",
+          "in": "body",
+          "type": "string",
+          "required": false,
+          "explode": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "nickname",
+          "in": "body",
+          "type": "unknown",
+          "required": false,
+          "explode": false,
+          "schema": {
+            "type": "unknown",
+            "types": [
+              "string",
+              "integer"
+            ]
+          }
+        }
+      ],
+      "req_media_type": "application/merge-patch+json",
+      "req_schema": {
+        "ref": "PetPatch"
+      },
+      "resp_status": "200",
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "required",
+        "alternatives": [
+          [
+            {
+              "scheme": "oidc",
+              "scopes": [
+                "pets:write"
+              ]
+            }
+          ]
+        ],
+        "origin": "openapi_operation"
+      },
+      "servers": [
+        {
+          "url": "/api/v2/",
+          "resolved_url": "/api/v2/",
+          "base_path": "/api/v2",
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "PUT /pets/{petId}/photo",
+      "method": "PUT",
+      "path_template": "/pets/{petId}/photo",
+      "operation_id": "uploadPhoto",
+      "params": [
+        {
+          "name": "petId",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "style": "simple",
+          "explode": false
+        }
+      ],
+      "req_body_required": true,
+      "req_media_type": "image/png",
+      "req_schema": {
+        "type": "string"
+      },
+      "resp_status": "204",
+      "response_statuses": [
+        "204"
+      ],
+      "auth_required": {
+        "status": "unspecified",
+        "origin": "unspecified"
+      },
+      "servers": [
+        {
+          "url": "/api/v2/",
+          "resolved_url": "/api/v2/",
+          "base_path": "/api/v2",
+          "level": "root"
+        }
+      ]
+    },
+    {
+      "id": "GET /users/{userId}",
+      "method": "GET",
+      "path_template": "/users/{userId}",
+      "operation_id": "getUser",
+      "description": "Returns a user. Admin only.",
+      "params": [
+        {
+          "name": "userId",
+          "in": "path",
+          "type": "string",
+          "required": true,
+          "style": "simple",
+          "explode": false
+        }
+      ],
+      "resp_status": "200",
+      "resp_media_type": "application/json",
+      "resp_schema": {
+        "ref": "User"
+      },
+      "response_statuses": [
+        "200"
+      ],
+      "auth_required": {
+        "status": "unspecified",
+        "origin": "unspecified"
+      },
+      "servers": [
+        {
+          "url": "/api/v2/",
+          "resolved_url": "/api/v2/",
+          "base_path": "/api/v2",
+          "level": "root"
+        }
+      ]
+    }
+  ],
+  "auth_schemes": [
+    {
+      "name": "mtls",
+      "type": "mutualTLS"
+    },
+    {
+      "name": "oidc",
+      "type": "openIdConnect",
+      "open_id_connect_url": "https://auth.example.com/.well-known/openid-configuration"
+    }
+  ],
+  "objects": [
+    {
+      "kind": "pet",
+      "id_params": [
+        {
+          "endpoint_id": "GET /pets/{petId}",
+          "param": "petId"
+        },
+        {
+          "endpoint_id": "PATCH /pets/{petId}",
+          "param": "petId"
+        },
+        {
+          "endpoint_id": "PUT /pets/{petId}/photo",
+          "param": "petId"
+        }
+      ],
+      "id_field": "id",
+      "owner_fields": [
+        "ownerId"
+      ],
+      "tenant_fields": [
+        "orgId"
+      ],
+      "schema_keys": [
+        "Pet"
+      ],
+      "confidence": "high",
+      "evidence": [
+        {
+          "rule": "component_name",
+          "location": "#/components/schemas/Pet"
+        },
+        {
+          "rule": "owner_field",
+          "location": "#/components/schemas/Pet"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1pets~1{petId}/get"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1pets~1{petId}/patch"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1pets~1{petId}~1photo/put"
+        },
+        {
+          "rule": "response_schema",
+          "location": "#/paths/~1pets~1{petId}/get/responses/2XX"
+        },
+        {
+          "rule": "tenant_field",
+          "location": "#/components/schemas/Pet"
+        }
+      ],
+      "origin": "heuristic"
+    },
+    {
+      "kind": "user",
+      "id_params": [
+        {
+          "endpoint_id": "GET /users/{userId}",
+          "param": "userId"
+        }
+      ],
+      "id_field": "id",
+      "tenant_fields": [
+        "tenantId"
+      ],
+      "schema_keys": [
+        "User"
+      ],
+      "confidence": "high",
+      "evidence": [
+        {
+          "rule": "component_name",
+          "location": "#/components/schemas/User"
+        },
+        {
+          "rule": "path_segment",
+          "location": "#/paths/~1users~1{userId}/get"
+        },
+        {
+          "rule": "response_schema",
+          "location": "#/paths/~1users~1{userId}/get/responses/200"
+        },
+        {
+          "rule": "tenant_field",
+          "location": "#/components/schemas/User"
+        }
+      ],
+      "origin": "heuristic"
+    }
+  ],
+  "data_flows": [],
+  "servers": [
+    {
+      "url": "/api/v2/",
+      "resolved_url": "/api/v2/",
+      "base_path": "/api/v2",
+      "level": "root"
+    }
+  ],
+  "schemas": {
+    "Pet": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "age",
+          "schema": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 40,
+            "exclusive_minimum": true
+          }
+        },
+        {
+          "name": "external",
+          "schema": {
+            "type": "unknown",
+            "unresolved": true,
+            "unresolved_ref": "https://schemas.example.com/external.json"
+          }
+        },
+        {
+          "name": "id",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "name",
+          "schema": {
+            "type": "string",
+            "example": "Rex"
+          }
+        },
+        {
+          "name": "orgId",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "ownerId",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "tags",
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "max_items": 10
+          }
+        }
+      ],
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "PetPatch": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "name",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "nickname",
+          "schema": {
+            "type": "unknown",
+            "types": [
+              "string",
+              "integer"
+            ]
+          }
+        }
+      ]
+    },
+    "User": {
+      "type": "object",
+      "properties": [
+        {
+          "name": "id",
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "name": "role",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "default": "member"
+          }
+        },
+        {
+          "name": "tenantId",
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  },
+  "warnings": [
+    {
+      "code": "llm_unavailable",
+      "message": "the LLM is disabled; 2 endpoints without security have no inferred requirement"
+    },
+    {
+      "code": "external_ref_unresolved",
+      "message": "external reference \"https://schemas.example.com/external.json\" is not resolved",
+      "location": "#/components/schemas/Pet/properties/external"
+    },
+    {
+      "code": "path_param_undeclared",
+      "message": "path parameter \"petId\" is not declared; it is assumed to be a required string",
+      "location": "#/paths/~1pets~1{petId}/patch"
+    },
+    {
+      "code": "path_param_undeclared",
+      "message": "path parameter \"petId\" is not declared; it is assumed to be a required string",
+      "location": "#/paths/~1pets~1{petId}~1photo/put"
+    },
+    {
+      "code": "unsupported_media_type",
+      "message": "request body has no supported media type; \"image/png\" is kept without body parameters",
+      "location": "#/paths/~1pets~1{petId}~1photo/put/requestBody/content"
+    },
+    {
+      "code": "path_param_undeclared",
+      "message": "path parameter \"userId\" is not declared; it is assumed to be a required string",
+      "location": "#/paths/~1users~1{userId}/get"
+    }
+  ]
+}

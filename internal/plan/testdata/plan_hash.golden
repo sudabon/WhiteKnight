@@ -1,0 +1,2 @@
+{"v":1,"plan":{"v":1,"requests":[{"auth_ctx":"userA","method":"POST","url":"https://api.example.com/v1/orders","headers":[{"name":"Accept","value":"application/json"},{"name":"X-Trace","value":"trace-1"}],"body":"eyJpdGVtIjoiYm9vayJ9","note":"create order as userA"},{"auth_ctx":"anonymous","method":"GET","url":"https://api.example.com/v1/orders/1","headers":[],"body":"","note":"fetch order anonymously"}]},"credentials":[{"auth_ctx":"userA","headers":[{"name":"Authorization","value":"Bearer {{auth:userA}}"}]}]}
+393dc450af68daf4ce22f3c94a3e3a0fa5d08539b914735251bbc05e6d8dc09d

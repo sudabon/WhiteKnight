@@ -1,0 +1,24 @@
+{
+  "id": "p-1",
+  "name": "ショップ API",
+  "state": "created",
+  "failure": null,
+  "created_by": "operator",
+  "created_at": "2026-01-01T00:00:00.000Z",
+  "updated_at": "2026-01-01T00:00:00.000Z",
+  "state_changed_at": "2026-01-01T00:00:00.000Z",
+  "start_url": "https://shop.example.com/",
+  "allowed_api_domains": ["api.shop.example.com"],
+  "allowed_internal_cidrs": [],
+  "rate_limit_rps": 2.5,
+  "max_concurrency": 2,
+  "request_timeout_seconds": 15,
+  "transitions": [
+    {
+      "from": null,
+      "to": "created",
+      "at": "2026-01-01T00:00:00.000Z",
+      "actor": "operator"
+    }
+  ]
+}

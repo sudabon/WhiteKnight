@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;sha256-4DJbyFmG2T8x3&#43;MRla&#43;Rro9xvLzQ1RWvftXVz20AcXs=&#39;; img-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">
+<title>脆弱性診断レポート - shop-api</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6;color:#1f2937;background:#f8fafc;margin:0;padding:24px}
+main{max-width:1040px;margin:0 auto;background:#ffffff;padding:32px;border:1px solid #e2e8f0;border-radius:8px}
+h1,h2,h3,h4,h5{color:#0f172a;margin-top:1.5em}
+h1{margin-top:0;border-bottom:2px solid #0f172a;padding-bottom:8px}
+h2{border-bottom:1px solid #cbd5e1;padding-bottom:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0 20px;font-size:0.94rem}
+th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top;word-break:break-word}
+th{background:#f1f5f9;font-weight:600}
+pre{background:#0f172a;color:#f8fafc;padding:12px 14px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-size:0.86rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.finding{border:1px solid #cbd5e1;border-radius:6px;padding:16px 20px;margin:16px 0;background:#ffffff}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:0.82rem;font-weight:700;text-transform:uppercase;background:#e2e8f0;color:#0f172a}
+.badge-critical{background:#991b1b;color:#ffffff}
+.badge-high{background:#dc2626;color:#ffffff}
+.badge-medium{background:#d97706;color:#ffffff}
+.badge-low{background:#2563eb;color:#ffffff}
+.badge-none{background:#64748b;color:#ffffff}
+.note{background:#fefce8;border-left:4px solid #eab308;padding:10px 14px;margin:10px 0}
+.muted{color:#475569;font-size:0.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>脆弱性診断レポート</h1>
+
+<section id="overview">
+<h2>診断概要</h2>
+<table>
+<tbody>
+<tr><th>プロジェクト ID</th><td><code>11111111-1111-4111-8111-111111111111</code></td></tr>
+<tr><th>プロジェクト名</th><td>shop-api</td></tr>
+<tr><th>開始 URL</th><td><code>https://api.example.com</code></td></tr>
+<tr><th>許可 API ドメイン</th><td>api.example.com</td></tr>
+<tr><th>検証開始時刻</th><td>2026-12-04T08:15:00.000Z</td></tr>
+<tr><th>検証終了時刻</th><td>2026-12-04T08:25:00.000Z</td></tr>
+<tr><th>世代番号</th><td>1</td></tr>
+<tr><th>生成時刻</th><td>2026-12-04T09:00:00.000Z</td></tr>
+<tr><th>生成者</th><td>alice</td></tr>
+<tr><th>エンジン版</th><td><code>0.1.0</code></td></tr>
+<tr><th>スキーマ版</th><td><code>1.0</code></td></tr>
+</tbody>
+</table>
+
+<h3>件数サマリ</h3>
+<table>
+<thead><tr><th>判定</th><th>件数</th></tr></thead>
+<tbody>
+<tr><td>vulnerable</td><td>1</td></tr>
+<tr><td>inconclusive</td><td>1</td></tr>
+<tr><td>not_vulnerable</td><td>1</td></tr>
+</tbody>
+</table>
+
+<h3>重大度別件数（vulnerable）</h3>
+<table>
+<thead><tr><th>critical</th><th>high</th><th>medium</th><th>low</th><th>none</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr>
+</tbody>
+</table>
+
+
+<h3>クラス別件数</h3>
+<table>
+<thead><tr><th>クラス</th><th>vulnerable</th><th>inconclusive</th><th>not_vulnerable</th></tr></thead>
+<tbody>
+
+<tr><td><code>bola</code></td><td>1</td><td>0</td><td>1</td></tr>
+
+<tr><td><code>injection_sqli</code></td><td>0</td><td>1</td><td>0</td></tr>
+
+</tbody>
+</table>
+
+</section>
+
+<section id="findings">
+<h2>所見</h2>
+
+
+<article class="finding">
+<h3>1. bola-order-1 — オブジェクトレベルの認可不備 (BOLA)</h3>
+<table>
+<tbody>
+<tr><th>候補 ID</th><td><code>bola-order-1</code></td></tr>
+<tr><th>判定</th><td><code>vulnerable</code></td></tr>
+<tr><th>脆弱性クラス</th><td>オブジェクトレベルの認可不備 (BOLA) (<code>bola</code>)</td></tr>
+<tr><th>重大度</th><td><span class="badge badge-medium">medium</span> medium (CVSS v3.1 6.5 / CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N)</td></tr>
+<tr><th>重大度注記</th><td>クラス別テンプレートに基づく CVSS v3.1 基本評価の目安であり、対象環境に固有の評価ではありません。</td></tr>
+<tr><th>対象エンドポイント</th><td><code>GET /orders/{id}</code> (GET /orders/{id})</td></tr>
+<tr><th>該当ソース位置</th><td><code>handler.go:42</code></td></tr>
+<tr><th>ハンドラ位置</th><td><code>handler.go:40</code></td></tr>
+</tbody>
+</table>
+
+
+<h4>疑わしいとした根拠（Rationale）</h4>
+<pre>no owner check on order lookup</pre>
+
+
+
+<h4>判定根拠</h4>
+<pre>userB accessed userA order #2 with HTTP 200</pre>
+
+
+<h4>証拠</h4>
+
+
+<h5>交信 1（認証: <code>anonymous</code>、監査イベント ID: <code>aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa</code>、所要時間: 10 ms）</h5>
+<pre>GET https://api.example.com/orders/2
+</pre>
+<pre>HTTP 401
+
+{&#34;error&#34;:&#34;unauthorized&#34;}</pre>
+
+<h5>交信 2（認証: <code>userB</code>、監査イベント ID: <code>bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb</code>、所要時間: 12 ms）</h5>
+<pre>GET https://api.example.com/orders/2
+</pre>
+<pre>HTTP 200
+
+{&#34;id&#34;:2,&#34;owner&#34;:&#34;userA&#34;}</pre>
+
+
+
+<h4>再現手順</h4>
+
+
+<h5>手順 1: fetch userA order</h5>
+<p class="muted">認証コンテキスト: <code>anonymous</code> / 観測結果: HTTP 401 (10 ms)</p>
+
+<pre>curl --globoff --path-as-is --proto &#39;=http,https&#39; --silent --show-error --include \
+  --request &#39;GET&#39; \
+  &#39;https://api.example.com/orders/2&#39;</pre>
+
+<h5>手順 2: fetch userA order</h5>
+<p class="muted">認証コンテキスト: <code>userB</code> / 観測結果: HTTP 200 (12 ms)</p>
+
+<pre>curl --globoff --path-as-is --proto &#39;=http,https&#39; --silent --show-error --include \
+  --request &#39;GET&#39; \
+  --header &#39;Authorization: {{auth:userB}}&#39; \
+  &#39;https://api.example.com/orders/2&#39;</pre>
+
+
+
+<h4>修正指針</h4>
+<h5>クラス別テンプレート: オブジェクトレベルの認可チェックをサーバ側で強制する</h5>
+<p>オブジェクトを取得・操作するすべてのハンドラで、要求主体とオブジェクトの所有者・テナントの一致をサーバ側で検証してください。</p>
+<ul>
+<li>要求されたオブジェクト ID に対して、認証済み主体（所有者・テナント）が操作権限を持つことをサーバ側で必ず検証する。</li><li>データアクセス層のクエリ条件に所有者 ID やテナント ID を組み込み、ハンドラごとの認可漏れを防ぐ。</li><li>別ユーザ所有のオブジェクトへのアクセスが拒否（403 または 404）される自動テストを追加する。</li>
+</ul>
+
+<p>参照:</p>
+<ul>
+<li>CWE-639: <code>https://cwe.mitre.org/data/definitions/639.html</code></li><li>OWASP API Security Top 10 2023 API1: <code>https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/</code></li>
+</ul>
+
+<h5>LLM 補足（状態: <code>disabled</code>）</h5>
+
+</article>
+
+
+</section>
+
+<section id="inconclusive">
+<h2>判定保留</h2>
+
+
+<article class="finding">
+<h3>1. sqli-search-1 — SQL インジェクション</h3>
+<table>
+<tbody>
+<tr><th>候補 ID</th><td><code>sqli-search-1</code></td></tr>
+<tr><th>判定</th><td><code>inconclusive</code></td></tr>
+<tr><th>脆弱性クラス</th><td>SQL インジェクション (<code>injection_sqli</code>)</td></tr>
+<tr><th>暫定重大度</th><td><span class="badge badge-high">high</span> high (暫定)</td></tr>
+<tr><th>重大度注記</th><td>判定保留のため候補の暫定重大度を使用しています（CVSS 評価ではなく目安です）。</td></tr>
+<tr><th>対象エンドポイント</th><td><code>GET /search</code> (GET /search)</td></tr>
+<tr><th>該当ソース位置</th><td><code>search.go:18</code></td></tr>
+<tr><th>ハンドラ位置</th><td><code>search.go:12</code></td></tr>
+</tbody>
+</table>
+
+
+<h4>判定保留の理由</h4>
+<p>コード: <code>verify_timeout</code></p>
+<pre>動的検証がタイムアウトしたため判定を保留しました。</pre>
+
+
+
+<h4>検証時の参考注記（LLM 生成・判定ではありません）</h4>
+<p class="note">この注記は動的検証時に LLM により生成された参考情報であり、脆弱性の判定ではありません。</p>
+<pre>verify query latency manually</pre>
+
+
+
+<h4>疑わしいとした根拠（Rationale）</h4>
+<pre>raw SQL concat</pre>
+
+
+
+<h4>判定根拠</h4>
+<pre>baseline timed out</pre>
+
+
+<h4>証拠</h4>
+
+
+<h5>交信 1（認証: <code>anonymous</code>、監査イベント ID: <code>-</code>、所要時間: 5000 ms）</h5>
+<pre>GET https://api.example.com/search?q=1
+</pre>
+<p class="muted">エラー: timeout</p>
+
+
+
+<h4>再現手順</h4>
+
+
+<h5>手順 1: GET https://api.example.com/search?q=1 (anonymous)</h5>
+<p class="muted">認証コンテキスト: <code>anonymous</code> / 観測結果: 応答なし (timeout, 5000 ms)</p>
+
+<pre>curl --globoff --path-as-is --proto &#39;=http,https&#39; --silent --show-error --include \
+  --request &#39;GET&#39; \
+  &#39;https://api.example.com/search?q=1&#39;</pre>
+
+
+
+<h4>修正指針</h4>
+<h5>クラス別テンプレート: パラメータ化クエリを使用し SQL 文字列連結を廃止する</h5>
+<p>入力値をパラメータ化クエリ（プレースホルダ）で渡し、SQL 文の文字列連結をやめてください。</p>
+<ul>
+<li>すべての外部入力を SQL 文字列へ連結せず、DB ドライバや ORM のパラメータ化クエリ（プレースホルダ）でバインドする。</li><li>列名・テーブル名・ソート順などバインドできない識別子は、厳密な許可リスト（allowlist）で検証する。</li><li>DB 接続アカウントに最小権限を適用し、データベースの内部エラー詳細を応答に含めない。</li>
+</ul>
+
+<p>参照:</p>
+<ul>
+<li>CWE-89: <code>https://cwe.mitre.org/data/definitions/89.html</code></li>
+</ul>
+
+</article>
+
+
+</section>
+
+<section id="not-vulnerable">
+<h2>非該当</h2>
+<p>非該当（not_vulnerable）の総件数: <strong>1</strong></p>
+
+<table>
+<thead><tr><th>クラス</th><th>非該当件数</th></tr></thead>
+<tbody>
+
+<tr><td><code>bola</code></td><td>1</td></tr>
+
+<tr><td><code>injection_sqli</code></td><td>0</td></tr>
+
+</tbody>
+</table>
+
+</section>
+
+<section id="coverage">
+<h2>診断カバレッジ</h2>
+<ul>
+<li>OpenAPI エンドポイント総数: 3</li>
+<li>ハンドラ対応済みエンドポイント数: 2</li>
+</ul>
+
+<h3>調査警告の種別別件数</h3>
+
+<table>
+<thead><tr><th>種別コード</th><th>件数</th></tr></thead>
+<tbody>
+
+<tr><td><code>endpoint_without_handler</code></td><td>1</td></tr>
+
+<tr><td><code>unsupported_route_pattern</code></td><td>1</td></tr>
+
+</tbody>
+</table>
+
+
+<h3>調査警告一覧</h3>
+
+
+<table>
+<thead><tr><th>種別コード</th><th>ソース位置 / エンドポイント</th><th>説明</th></tr></thead>
+<tbody>
+
+<tr><td><code>unsupported_route_pattern</code></td><td><code>routes.go:30</code></td><td>dynamic route skipped</td></tr>
+
+<tr><td><code>endpoint_without_handler</code></td><td><code>GET /reports</code></td><td>no handler matched</td></tr>
+
+</tbody>
+</table>
+
+
+<h3>候補のクラス別集計</h3>
+
+<table>
+<thead><tr><th>クラス</th><th>総数</th><th>検証済み</th><th>vulnerable</th><th>inconclusive</th><th>not_vulnerable</th></tr></thead>
+<tbody>
+
+<tr><td><code>bola</code></td><td>3</td><td>2</td><td>1</td><td>0</td><td>1</td></tr>
+
+<tr><td><code>injection_sqli</code></td><td>1</td><td>1</td><td>0</td><td>1</td><td>0</td></tr>
+
+</tbody>
+</table>
+
+
+<h3>未検証の候補</h3>
+
+<table>
+<thead><tr><th>候補 ID</th><th>クラス</th><th>エンドポイント</th><th>ソース位置</th><th>理由区分</th><th>理由コード</th><th>詳細</th></tr></thead>
+<tbody>
+
+<tr><td><code>bola-unapproved-1</code></td><td><code>bola</code></td><td><code>GET /reports</code></td><td><code>reports.go:5</code></td><td><code>not_approved</code></td><td><code>-</code></td><td>候補が承認されなかったため検証されませんでした。</td></tr>
+
+</tbody>
+</table>
+
+</section>
+
+<section id="placeholders">
+<h2>認証プレースホルダ一覧</h2>
+
+<table>
+<thead><tr><th>プレースホルダ</th><th>認証コンテキスト</th><th>種別</th><th>付与ヘッダ</th></tr></thead>
+<tbody>
+
+<tr><td><code>{{auth:userB}}</code></td><td><code>userB</code></td><td><code>bearer</code></td><td>Authorization</td></tr>
+
+</tbody>
+</table>
+
+</section>
+
+<section id="notices">
+<h2>注意事項</h2>
+<ul>
+<li>本レポートに記載された重大度（CVSS v3.1 スコアおよび暫定重大度）はクラス別テンプレート等に基づく目安であり、対象環境に固有のリスク評価ではありません。</li><li>診断カバレッジにおいて未検証の箇所や、非該当（not_vulnerable）とされた箇所であっても、脆弱性が存在しないことを保証するものではありません。</li><li>本レポートに記載された再現手順（curl コマンド例）は、明示的に許可された診断対象に対してのみ実行してください。また、本レポートの配布・共有範囲はオペレータの責任で管理してください。</li>
+</ul>
+</section>
+</main>
+</body>
+</html>

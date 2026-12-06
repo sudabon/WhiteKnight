@@ -1,0 +1,34 @@
+{
+  "project_id": "p-1",
+  "llm_enabled": true,
+  "model": "model-1",
+  "totals": {
+    "calls": 3, "succeeded": 2, "failed": 1, "input_tokens": 300,
+    "output_tokens": 150, "estimated_calls": 1, "duration_ms": 500
+  },
+  "by_stage": [
+    {
+      "stage": "reporting", "calls": 1, "succeeded": 1, "failed": 0,
+      "input_tokens": 100, "output_tokens": 50, "estimated_calls": 0, "duration_ms": 100
+    },
+    {
+      "stage": "investigating", "calls": 1, "succeeded": 1, "failed": 0,
+      "input_tokens": 200, "output_tokens": 100, "estimated_calls": 1, "duration_ms": 200
+    },
+    {
+      "stage": "verifying", "calls": 1, "succeeded": 0, "failed": 1,
+      "input_tokens": 0, "output_tokens": 0, "estimated_calls": 0, "duration_ms": 200
+    }
+  ],
+  "has_estimated": true,
+  "cost_forecasts": [
+    {
+      "pricing": "commercial-a",
+      "currency": "USD",
+      "input_per_1m": 20,
+      "output_per_1m": 30,
+      "total": 10.5,
+      "by_stage": { "investigating": 8, "verifying": 0, "reporting": 2.5 }
+    }
+  ]
+}
