@@ -1,0 +1,13 @@
+{
+  "project_id": "p-1",
+  "generation": 1,
+  "generated_at": "2026-01-01T00:20:00.000Z",
+  "generated_by": "operator",
+  "state": "done",
+  "formats": ["json", "markdown", "html"],
+  "counts": {
+    "vulnerable": 1,
+    "inconclusive": 1,
+    "not_vulnerable": 1
+  }
+}

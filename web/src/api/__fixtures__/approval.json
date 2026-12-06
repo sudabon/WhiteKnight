@@ -1,0 +1,17 @@
+{
+  "approved": [
+    {
+      "candidate_id": "c-1",
+      "plan_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "via": "class"
+    }
+  ],
+  "unchanged": [],
+  "skipped": [
+    {
+      "candidate_id": "c-2",
+      "reason": "destructive_requires_candidate_approval"
+    }
+  ],
+  "approved_total": 1
+}

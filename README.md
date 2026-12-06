@@ -53,9 +53,15 @@ make lint-selftest  # 送信経路の lint 規則（forbidigo）が違反を検�
 | `WK_WORKER_CONCURRENCY` | 任意 | `2` | ジョブワーカー数（1〜16） |
 | `WK_SHUTDOWN_TIMEOUT` | 任意 | `30s` | グレースフル停止の待ち時間 |
 | `WK_LOG_LEVEL` | 任意 | `info` | `debug` / `info` / `warn` / `error` |
-| `WK_WEB_DIR` | 任意 | （未設定） | Web コンソールのビルド成果物ディレクトリ |
+| `WK_WEB_DIR` | 任意 | （未設定） | Web コンソールのビルド成果物ディレクトリ。指定時は起動時に `index.html` の読み取りを確認 |
 
 取込のバイト数を上書きする場合は、バイト単位の整数を指定します。ファイル単体の上限は総展開上限以下、パスセグメントの上限はパス全体の上限以下に設定します。
+
+## Web コンソール
+
+`web/.nvmrc` の Node.js で、リポジトリのルートから `make web-build` を実行します。エンジンの起動時に `WK_WEB_DIR` を生成済みの `web/dist` に設定すると、ブラウザでエンジンのルート URL を開いてオペレータトークンでログインできます。
+
+`make web-test` で lint・型検査・単体テストを実行し、`make web-e2e` で Chromium のテストを実行できます。テスト用 DB で起動したエンジンの静的配信も検証する場合は、`WK_WEB_ENGINE_URL` とテスト用の `WK_WEB_ENGINE_TOKEN` を渡して `cd web && npm run e2e -- served.spec.ts` を実行します。
 
 ## 起動手順（クイックスタート）
 

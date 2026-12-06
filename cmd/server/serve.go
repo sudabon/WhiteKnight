@@ -9,6 +9,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -42,6 +43,7 @@ import (
 	"github.com/sudabon/whiteknight/internal/tools/semgrep"
 	"github.com/sudabon/whiteknight/internal/transport"
 	"github.com/sudabon/whiteknight/internal/verify"
+	"github.com/sudabon/whiteknight/internal/webui"
 )
 
 const httpReadHeaderTimeout = 10 * time.Second
@@ -77,6 +79,7 @@ type app struct {
 	usageRepo     *llm.UsageRepo
 	runner        *jobs.Runner
 	echo          *echo.Echo
+	webRoot       *os.Root
 	httpSrv       *http.Server
 	listener      net.Listener
 }
@@ -89,7 +92,7 @@ type bootOptions struct {
 
 // bootApp initializes all engine components in the required startup order:
 // Check registry -> static rule validation -> config -> logger -> DB -> migrations -> recovery -> job runner -> HTTP listener.
-func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut io.Writer, opts bootOptions) (*app, error) {
+func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut io.Writer, opts bootOptions) (_ *app, bootErr error) {
 	checkList := opts.checks
 	if checkList == nil {
 		sqliCfg, sqliErr := config.LoadSQLiFrom(lookupEnv)
@@ -119,6 +122,17 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 	cfg, err := config.LoadFrom(lookupEnv)
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
+	}
+	webRoot, err := cfg.OpenWebDir()
+	if err != nil {
+		return nil, err
+	}
+	if webRoot != nil {
+		defer func() {
+			if bootErr != nil {
+				_ = webRoot.Close()
+			}
+		}()
 	}
 	// LLM settings and the pricing table are read even when the LLM is
 	// disabled, so existing usage records can still be priced.
@@ -365,6 +379,9 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 			llmUsageHandler.RegisterRoutes,
 		},
 	})
+	if webRoot != nil {
+		webui.Register(e, webRoot)
+	}
 
 	lc := net.ListenConfig{}
 	ln, err := lc.Listen(ctx, "tcp", cfg.HTTPAddr)
@@ -419,6 +436,7 @@ func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut 
 		usageRepo:     usageRepo,
 		runner:        runner,
 		echo:          e,
+		webRoot:       webRoot,
 		httpSrv:       httpSrv,
 		listener:      ln,
 	}, nil
@@ -456,8 +474,7 @@ func (a *app) Serve(ctx context.Context) error {
 		if c, ok := a.llmGateway.(interface{ CloseIdleConnections() }); ok {
 			c.CloseIdleConnections()
 		}
-		a.pool.Close()
-		_ = a.blobs.Close()
+		a.closeStorage()
 
 		serveErr := <-errCh
 		return errors.Join(httpErr, runnerErr, serveErr)
@@ -466,8 +483,15 @@ func (a *app) Serve(ctx context.Context) error {
 
 func (a *app) shutdownResources() {
 	_ = a.runner.Shutdown(a.cfg.ShutdownTimeout)
+	a.closeStorage()
+}
+
+func (a *app) closeStorage() {
 	a.pool.Close()
 	_ = a.blobs.Close()
+	if a.webRoot != nil {
+		_ = a.webRoot.Close()
+	}
 }
 
 func runServe(ctx context.Context, lookupEnv func(string) (string, bool), stdout, stderr io.Writer) int {

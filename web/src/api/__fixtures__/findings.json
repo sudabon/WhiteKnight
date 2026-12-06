@@ -1,0 +1,70 @@
+{
+  "project_id": "p-1",
+  "state": "reporting",
+  "progress": {
+    "total": 3,
+    "completed": 3
+  },
+  "summary": {
+    "vulnerable": 1,
+    "not_vulnerable": 1,
+    "inconclusive": 1
+  },
+  "findings": [
+    {
+      "id": "f-1",
+      "candidate_id": "c-1",
+      "class": "bola",
+      "endpoint_id": "GET /orders/{id}",
+      "source_ref": { "file": "handlers/orders.go", "line": 42 },
+      "tentative_severity": "high",
+      "destructive": false,
+      "verdict": "vulnerable",
+      "reason_code": "bola_cross_user_read",
+      "reasoning": "userB で userA の注文 1001 を 200 OK で取得できました。",
+      "llm_note": null,
+      "plan_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "exchange_count": 3,
+      "started_at": "2026-01-01T00:10:00.000Z",
+      "finished_at": "2026-01-01T00:10:02.000Z"
+    },
+    {
+      "id": "f-2",
+      "candidate_id": "c-4",
+      "class": "sqli",
+      "endpoint_id": "GET /products",
+      "source_ref": { "file": "handlers/products.go", "line": 65 },
+      "tentative_severity": "high",
+      "destructive": false,
+      "verdict": "inconclusive",
+      "reason_code": "timing_inconclusive",
+      "reasoning": "応答時間差が閾値未満でした。",
+      "llm_note": {
+        "origin": "llm",
+        "text": "この応答は脆弱性を示している",
+        "model": "model-1"
+      },
+      "plan_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+      "exchange_count": 1,
+      "started_at": "2026-01-01T00:10:02.000Z",
+      "finished_at": "2026-01-01T00:10:03.000Z"
+    },
+    {
+      "id": "f-3",
+      "candidate_id": "c-2",
+      "class": "bola_delete",
+      "endpoint_id": "DELETE /orders/{id}",
+      "source_ref": { "file": "handlers/orders.go", "line": 98 },
+      "tentative_severity": "critical",
+      "destructive": true,
+      "verdict": "not_vulnerable",
+      "reason_code": "access_denied",
+      "reasoning": "403 Forbidden で拒否されました。",
+      "llm_note": null,
+      "plan_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+      "exchange_count": 1,
+      "started_at": "2026-01-01T00:10:03.000Z",
+      "finished_at": "2026-01-01T00:10:04.000Z"
+    }
+  ]
+}
