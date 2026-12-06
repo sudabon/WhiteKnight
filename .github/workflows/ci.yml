@@ -52,6 +52,79 @@ jobs:
           WK_REQUIRE_SEMGREP: "1"
         run: go test -race ./...
 
+  changes:
+    name: Detect BOLA check changes
+    runs-on: ubuntu-latest
+    outputs:
+      bola: ${{ steps.filter.outputs.bola }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check changed paths
+        id: filter
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Run when the BOLA Check or the validation targets change. Without a
+          # usable base commit (for example a new branch), run to be safe.
+          if [ -z "${BASE}" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "bola=true" >> "${GITHUB_OUTPUT}"
+          elif git diff --name-only "${BASE}" HEAD | grep -qE '^(internal/checks/bola/|testdata/targets/)'; then
+            echo "bola=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "bola=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+  bola-targets:
+    name: BOLA check against validation targets
+    needs: changes
+    if: needs.changes.outputs.bola == 'true'
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILES: -f testdata/targets/compose.yaml -f testdata/targets/compose.loopback.yaml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Semgrep
+        run: |
+          python -m pip install --require-hashes -r build/semgrep/requirements.txt
+          INSTALLED=$(SEMGREP_SEND_METRICS=off SEMGREP_ENABLE_VERSION_CHECK=0 semgrep --version | tr -d '[:space:]')
+          EXPECTED=$(make -s semgrep-version | tr -d '[:space:]')
+          echo "semgrep --version: ${INSTALLED}"
+          test "${INSTALLED}" = "${EXPECTED}"
+
+      - name: Start validation targets (loopback)
+        run: docker compose ${COMPOSE_FILES} up -d --build --wait
+
+      - name: Static rule and candidate tests
+        env:
+          WK_REQUIRE_SEMGREP: "1"
+        run: go test ./internal/checks/bola -count=1 -v -run 'TestRuleFixtures|TestRulesMatchTargetManifest|TestProposeOnTargets'
+
+      - name: Dynamic verification against the targets
+        env:
+          WK_REQUIRE_SEMGREP: "1"
+        run: go test -tags targets ./internal/checks/bola -count=1 -v -run TestBOLAAgainstTargets
+
+      - name: Stop validation targets
+        if: always()
+        run: docker compose ${COMPOSE_FILES} down -v --remove-orphans
+
   lint-selftest:
     name: Lint self-test (outbound request rules)
     runs-on: ubuntu-latest
