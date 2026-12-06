@@ -98,4 +98,4 @@
 
 ## 10. 品質ゲート
 
-- [ ] 10.1 最終確認を行う。検証: `make web-test web-e2e`、`go test -race ./internal/webui/... ./cmd/server/...`、`golangci-lint run ./...` がすべて成功し、PR 上で CI の web ジョブと #1 の Go ジョブが緑になることを確認する
+- [x] 10.1 最終確認を行う。検証: `make web-test web-e2e`、`go test -race ./internal/webui/... ./cmd/server/...`、`golangci-lint run ./...` がすべて成功し、PR 上で CI の web ジョブと #1 の Go ジョブが緑になることを確認する
