@@ -1,0 +1,83 @@
+# SQL injection hotspot rules for Go (database/sql and GORM).
+#
+# A finding is a DB query/exec call whose SQL string argument is dynamically
+# built from request-derived input without placeholder binding or integer
+# conversion. The whole DB call is the sink so the reported line matches the
+# call start line.
+rules:
+  - id: wk-sqli-go-database-sql
+    mode: taint
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Request-derived input reaches a database/sql query or exec call via a
+      dynamically constructed SQL string.
+    metadata:
+      whiteknight:
+        class: injection_sqli
+        sink_kind: sql_query
+    pattern-sources: &go-sources
+      - pattern: $C.QueryParam(...)
+      - pattern: $C.Param(...)
+      - pattern: $C.FormValue(...)
+      - pattern: $C.Cookie(...)
+      - pattern: $R.URL.Query().Get(...)
+      - pattern: $R.URL.Query()[...]
+      - pattern: $R.PathValue(...)
+      - pattern: $R.FormValue(...)
+      - pattern: $R.Cookie(...)
+      - pattern: $R.Header.Get(...)
+    pattern-sanitizers: &go-sanitizers
+      - pattern: strconv.Atoi(...)
+      - pattern: strconv.ParseInt(...)
+      - pattern: strconv.ParseUint(...)
+      - pattern: strconv.ParseFloat(...)
+      - pattern: strconv.ParseBool(...)
+      - pattern: int(...)
+      - pattern: int64(...)
+      - pattern: int32(...)
+      - pattern: uint(...)
+      - pattern: uint64(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.Query($SQL, ...)
+              - pattern: $DB.QueryContext($CTX, $SQL, ...)
+              - pattern: $DB.QueryRow($SQL, ...)
+              - pattern: $DB.QueryRowContext($CTX, $SQL, ...)
+              - pattern: $DB.Exec($SQL, ...)
+              - pattern: $DB.ExecContext($CTX, $SQL, ...)
+          - pattern-not: $DB.Query("...", ...)
+          - pattern-not: $DB.QueryContext($CTX, "...", ...)
+          - pattern-not: $DB.QueryRow("...", ...)
+          - pattern-not: $DB.QueryRowContext($CTX, "...", ...)
+          - pattern-not: $DB.Exec("...", ...)
+          - pattern-not: $DB.ExecContext($CTX, "...", ...)
+
+  - id: wk-sqli-go-gorm
+    mode: taint
+    languages: [go]
+    severity: WARNING
+    message: >-
+      Request-derived input reaches a GORM raw SQL or clause API via a
+      dynamically constructed SQL string.
+    metadata:
+      whiteknight:
+        class: injection_sqli
+        sink_kind: sql_query
+    pattern-sources: *go-sources
+    pattern-sanitizers: *go-sanitizers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.Raw($SQL, ...)
+              - pattern: $DB.Where($SQL, ...)
+              - pattern: $DB.Order($SQL)
+              - pattern: $DB.Having($SQL, ...)
+          - pattern-not: $DB.Raw("...", ...)
+          - pattern-not: $DB.Where("...", ...)
+          - pattern-not: $DB.Where(&$STRUCT, ...)
+          - pattern-not: $DB.Where($STRUCT{...}, ...)
+          - pattern-not: $DB.Where(map[$KT]$VT{...}, ...)
+          - pattern-not: $DB.Order("...")
+          - pattern-not: $DB.Having("...", ...)

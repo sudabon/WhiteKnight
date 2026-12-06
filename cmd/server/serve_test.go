@@ -114,6 +114,23 @@ func TestStartupRegistry(t *testing.T) {
 	}
 }
 
+func TestStartupInvalidSQLiConfig(t *testing.T) {
+	env := map[string]string{
+		"WK_SQLI_TIME_DELAY_SECONDS": "11",
+	}
+	application, err := bootApp(t.Context(), lookupFromMap(env), io.Discard, bootOptions{})
+	if application != nil {
+		t.Fatalf("bootApp succeeded unexpectedly with invalid SQLi delay")
+	}
+	if err == nil {
+		t.Fatal("bootApp returned nil error for WK_SQLI_TIME_DELAY_SECONDS=11")
+	}
+	msg := err.Error()
+	if !strings.Contains(msg, "sqli_time_delay_seconds") || !strings.Contains(msg, "1") || !strings.Contains(msg, "10") {
+		t.Errorf("bootApp error = %q, want setting name sqli_time_delay_seconds and allowed range 1..10", msg)
+	}
+}
+
 func TestServe_FailClosedAndHealthyStartup(t *testing.T) {
 	_, dbURL := testSuite.NewDB(t)
 	kekB64 := makeTestKEKB64(42)

@@ -29,8 +29,8 @@ SPEC §14 の Phase 1 受け入れ条件2は「既知の SQLi を持つ検証用
 
 ## Impact
 
-- 新規コード: `internal/checks/sqli`（Check 本体、ペイロード雛形、計画生成、ペイロード検証器、判定ロジック）、`internal/checks/sqli/rules/*.yaml`（embed する Semgrep ルール）、ルールテスト・契約テスト・統合テスト。`internal/checks/builtin` の `All()` に本 Check を追記する。
+- 新規コード: `internal/checks/sqli`（Check 本体、ペイロード雛形、計画生成、ペイロード検証器、判定ロジック）、`internal/checks/sqli/rules/*.yaml`（embed する Semgrep ルール）、ルールテスト・契約テスト・統合テスト。`internal/checks/builtin` の `All` に本 Check を追記する（`All` は SQLi 設定を受け取り構築エラーを返す形に変わり、`cmd/server` の起動処理がレジストリ構築前に SQLi 設定を読み込んで渡す）。
 - 設定: 時間差の遅延秒数・反復回数・真偽の反復回数、方言の扱いを、#1 の設定機構に論理キーとして追加する（既定値あり、遅延上限は 10 秒以下に制限）。
 - API・DB: 追加なし（候補・計画・承認・所見の保存と API は #8・#10・#11 が担う）。
-- 依存する change: #4（Check 契約・実行器・契約テストキット）、#6（エンドポイントとパラメータ・例示値）、#7（fixture・マニフェスト・検証用アプリ）、#8（`RuleProvider`・DataFlow・ルールテスト用ヘルパー）、#11（動的検証の実行とオラクル基盤）、#3（再試行無効化と計測時間の取得）。
+- 依存する change: #4（Check 契約・実行器・契約テストキット）、#6（エンドポイントとパラメータ・例示値）、#7（fixture・マニフェスト・検証用アプリ）、#8（`RuleProvider`・DataFlow・ルールテスト用ヘルパー）、#11（動的検証の実行とオラクル基盤）、#3（再試行無効化と計測時間の取得。いずれも #11 の送信チェーン経由で使い、本 Check は `internal/transport` を import しない）。
 - 安全性: 送信は承認済み計画と一致するものに限られ（#4・#11）、宛先は allowlist で強制される（#3）。本 Check は参照系の条件式と上限付き遅延だけを送る。

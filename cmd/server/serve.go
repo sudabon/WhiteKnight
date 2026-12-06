@@ -89,7 +89,15 @@ type bootOptions struct {
 func bootApp(ctx context.Context, lookupEnv func(string) (string, bool), logOut io.Writer, opts bootOptions) (*app, error) {
 	checkList := opts.checks
 	if checkList == nil {
-		checkList = builtin.All()
+		sqliCfg, sqliErr := config.LoadSQLiFrom(lookupEnv)
+		if sqliErr != nil {
+			return nil, fmt.Errorf("load sqli config: %w", sqliErr)
+		}
+		var allErr error
+		checkList, allErr = builtin.All(sqliCfg)
+		if allErr != nil {
+			return nil, fmt.Errorf("init builtin checks: %w", allErr)
+		}
 	}
 	registry, err := checks.NewRegistry(checkList...)
 	if err != nil {

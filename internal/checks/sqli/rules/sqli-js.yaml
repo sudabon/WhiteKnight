@@ -1,0 +1,62 @@
+# SQL injection hotspot rules for Node (pg, mysql2, and Sequelize).
+#
+# A single rule covers query() and execute() across pg, mysql2, and Sequelize so
+# a vulnerable call produces one DataFlow at the call start line.
+rules:
+  - id: wk-sqli-js-sql
+    mode: taint
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Request-derived input reaches a database query or execute call via a
+      dynamically constructed SQL string.
+    metadata:
+      whiteknight:
+        class: injection_sqli
+        sink_kind: sql_query
+    pattern-sources:
+      - pattern: $REQ.query.$X
+      - pattern: $REQ.query[$K]
+      - pattern: $REQ.params.$X
+      - pattern: $REQ.params[$K]
+      - pattern: $REQ.body.$X
+      - pattern: $REQ.body[$K]
+      - pattern: $REQ.headers.$X
+      - pattern: $REQ.headers[$K]
+      - pattern: $REQ.cookies.$X
+      - pattern: $REQ.cookies[$K]
+      - pattern: $REQ.get(...)
+      - pattern: $REQ.header(...)
+      - pattern: 'const { $X } = $REQ.query'
+      - pattern: 'const { $X } = $REQ.params'
+      - pattern: 'const { $X } = $REQ.body'
+      - pattern: 'const { $X } = $REQ.headers'
+      - pattern: 'const { $X } = $REQ.cookies'
+    pattern-sanitizers:
+      - pattern: Number(...)
+      - pattern: parseInt(...)
+      - pattern: parseFloat(...)
+      - pattern: BigInt(...)
+      - pattern: Math.trunc(...)
+      - pattern: Math.floor(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.query($SQL, ...)
+              - pattern: $DB.execute($SQL, ...)
+          - pattern-not: '$DB.query("...", ...)'
+          - pattern-not:
+              patterns:
+                - pattern: $DB.query($SQL, ...)
+                - metavariable-regex:
+                    metavariable: $SQL
+                    regex: '^`(?:[^$`\\]|\\[\s\S]|\$(?!\{))*`$'
+          - pattern-not: '$DB.query({text: "...", ...}, ...)'
+          - pattern-not: '$DB.execute("...", ...)'
+          - pattern-not:
+              patterns:
+                - pattern: $DB.execute($SQL, ...)
+                - metavariable-regex:
+                    metavariable: $SQL
+                    regex: '^`(?:[^$`\\]|\\[\s\S]|\$(?!\{))*`$'
+          - pattern-not: '$DB.execute({sql: "...", ...}, ...)'

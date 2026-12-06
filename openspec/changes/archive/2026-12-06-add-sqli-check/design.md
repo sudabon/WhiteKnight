@@ -9,7 +9,7 @@
   - #6 `api-normalization`: `Endpoint`（`ID` は `METHOD path`、`Method`、`Params`、`AuthRequired`・`AuthInferred`）、`Param`（`In`・`Type`・`Required`・`Example json.RawMessage`・`ExampleSource`）。
   - #8 `static-hotspot-analysis`: `RuleProvider` IF（`StaticRules() []RuleFile`）、メタデータ規約 `metadata.whiteknight.class`/`sink_kind`、起動時ルール検証、ルールテスト用ヘルパー `internal/static/statictest`（`ValidateWithSemgrep`・`Run`）、`DataFlow`（クラス・ルール ID・シンク位置・入力元〈種別/名前/位置〉・所属エンドポイント）。
   - #11 `dynamic-verification`: オラクル基盤 `internal/verify/oracle`（差分・真偽差・時間差・ステータス/スキーマ乖離、3値＋根拠）と計測ヘルパ。送信は #11 が組む送信チェーン越しに `RunVerify` 経由で行われ、本 Check は Verify に渡された `Sender` だけを使う。
-  - #3 `scope-gate`: `transport.WithNoRetry(ctx)`、`transport.Timing`（流量待ちを除いた接続開始〜本文受信完了の時間）。#4 のレコーダが応答本文を差し替えるため Check は応答から直接 `Timing` を読めない。計測時間は #11 の `oracle.Measure(ctx, send, req)` 経由で取得する（#3 の `Timing` を Check に届け、取れなければ「計測不能」を返す）。本 Check は Sender の実体を知らず、これらの API を介して再試行無効化と計測時間取得を行う。
+  - #3 `scope-gate`: `transport.WithNoRetry(ctx)`、`transport.Timing`（流量待ちを除いた接続開始〜本文受信完了の時間）。本 Check はこれらを直接呼ばず、`internal/transport` を import しない（D8）。再試行の無効化は #11 の送信チェーン（`verify.Observer`）が、すべての要求に `transport.WithNoRetry` を適用して行う。#4 のレコーダが応答本文を差し替えるため Check は応答から直接 `Timing` を読めない。計測時間は #11 の `oracle.Measure(ctx, send, req)` 経由で取得する（`verify.Observer` が #3 の `Timing` を `oracle.ReportTiming` で Check に届け、取れなければ「計測不能」を返す）。本 Check は Sender の実体を知らない。
   - #7 `validation-targets`: 5言語10変種の fixture、`manifest.yaml`、実行可能3言語の Compose。SQLi は完全一致の文字列文脈、DB は PostgreSQL（SELECT 専用ロール、`statement_timeout` 15秒、`pg_sleep` 可）。
 - **Assumption（計画の前提5）**: sqlmap 委譲、UNION/エラーベース、マーカー反射オラクルは Phase 2。本 change はルール由来の DataFlow と、事前に全確定した非破壊の真偽・時間差ペイロードだけで判定する。
 - **Assumption（計画の前提3）**: Phase 1 で verifying 段階の LLM は `inconclusive` の解釈注記にだけ使われ（#11 が担う）、本 Check は LLM を呼ばない。判定は決定的オラクルだけで確定する。
@@ -33,8 +33,9 @@
 
 ### D1. パッケージ構成と Check 登録
 - `internal/checks/sqli`: Check 本体（`Class()`→`injection_sqli`、`Destructive()`→`false`）、`Propose`/`Plan`/`Verify`、ペイロード雛形テーブル、計画生成、ペイロード検証器、オラクル適用。
-- `internal/checks/sqli/rules/*.yaml`: `embed` する Semgrep ルール。`StaticRules()` が `[]checks? → static.RuleFile` を返す（#8 の `RuleProvider`）。
-- `internal/checks/builtin.All()` に `sqli.New(cfg)` を追記する。設定（D7）は #1 の設定機構から渡す。
+- `internal/checks/sqli/rules/*.yaml`: `embed` する Semgrep ルール。`StaticRules()` が `[]static.RuleFile` を返す（#8 の `RuleProvider`）。
+- `internal/checks/builtin.All` に `sqli.New(cfg)` を追記する。現状の `All()` は引数を取らず、`cmd/server` の `bootApp` は `config.LoadFrom` より前にレジストリを構築する。このため `All` を SQLi 設定（D7）を受け取り構築エラーを返す形に変え、`bootApp` はレジストリ構築の前に SQLi 設定だけを #1 の規約で読み込んで `All` に渡す。既存の呼び出し元（`cmd/server`、`internal/checks/builtin` のテスト）も合わせて更新する。
+- 不採用: `config.LoadFrom` 全体をレジストリ構築より前に移す案。起動順の変更を SQLi 設定の読み込みだけに限り、他の起動手順への影響を避ける。
 - 不採用: ルールを #8 の同梱ルールに置く案。クラス固有ルールの所有は Check 側（#8 のルール提供 IF）であり、#8 は BOLA/SQLi のルールを持たないと決めている。
 
 ### D2. 静的ルール（RuleProvider 経由）
@@ -79,12 +80,12 @@
 - **理由**: ブラックリストではなく許可リストにすることで、新しい雛形を足したときの事故（データ抽出・破壊・複文）を構造的に防ぐ。SPEC §10 の「破壊的でないこと」を Check 内でも二重化する。
 
 ### D7. 設定値と上限
-- #1 の設定機構に論理キーを足す（キー名は #1 の規約に従う）。遅延秒数 `sqli_time_delay_seconds`（1〜10、既定3）、時間差反復 `sqli_timing_rounds`（2〜5、既定3）、真偽反復 `sqli_boolean_rounds`（2〜5、既定3）、有効方言 `sqli_dialects`（`postgresql`/`mysql` の空でない部分集合、既定両方）。環境変数名は #1 D2 の規約どおり `WK_SQLI_TIME_DELAY_SECONDS`・`WK_SQLI_TIMING_ROUNDS`・`WK_SQLI_BOOLEAN_ROUNDS`・`WK_SQLI_DIALECTS`（カンマ区切り。例 `postgresql`）とする。範囲外は起動失敗（#4 の `builtin.All()` 構築時か、Check 構築時に検証しエラーを返す）。
+- #1 の設定機構に論理キーを足す（キー名は #1 の規約に従う）。遅延秒数 `sqli_time_delay_seconds`（1〜10、既定3）、時間差反復 `sqli_timing_rounds`（2〜5、既定3）、真偽反復 `sqli_boolean_rounds`（2〜5、既定3）、有効方言 `sqli_dialects`（`postgresql`/`mysql` の空でない部分集合、既定両方）。環境変数名は #1 D2 の規約どおり `WK_SQLI_TIME_DELAY_SECONDS`・`WK_SQLI_TIMING_ROUNDS`・`WK_SQLI_BOOLEAN_ROUNDS`・`WK_SQLI_DIALECTS`（カンマ区切り。例 `postgresql`）とする。範囲外は起動失敗とする。`sqli.New(cfg)` が構築時に検証して設定名と許容範囲を含むエラーを返し、`builtin.All` がそれを返して `bootApp` が起動を中止する（D1）。
 - 遅延上限10秒は #7 の DB `statement_timeout` 15秒の内側で、横断決定「遅延上限 ≤ 10 秒」にも合う。計画に載せる遅延秒は設定値と一致させ、安全規則でも照合する。
 
 ### D8. Verify（逐次・再試行なし・計測時間・早期確定）
 - `Check.Verify(ctx, cand, env, send)` は #11 が `RunVerify` 経由で呼ぶ。本 Check は計画順に1件ずつ `send.Do` する。並行送信しない。
-- 各要求の送信前に `transport.WithNoRetry(ctx)` を適用し、再試行を無効化する（計画1エントリ＝対象へ1送信、#11 の方針）。
+- 再試行の無効化は Check では行わない。#11 の送信チェーン（`verify.Observer`）がすべての要求に `transport.WithNoRetry` を適用する（計画1エントリ＝対象へ1送信、#11 の方針）。本 Check は `internal/transport` を import せず、BOLA と同じ `go list` ベースの `TestImportDirection` でこれを固定する（`.golangci.yml` の depguard は `internal/checks` を対象にしていないため lint では検出できない）。
 - 時間差判定の計測時間は `oracle.Measure` が返す `Measurement` から取得する。取得できない要求がある文脈×方言は時間差オラクルを判定不能にし、壁時計やラウンドトリップ総時間で代用しない。
 - 真偽段階で陽性が確定したら時間差段階の要求は送らずに `vulnerable` を返す（送信最小化）。
 - 送信は #4 の計画ガードに照合される。雛形から `NewRequest`（#4）で組み立てた要求だけを送るので、計画外送信は起こさない設計にする。
@@ -92,16 +93,16 @@
 
 ### D9. オラクル適用（#11 基盤の利用）
 - 真偽オラクル: #11 `oracle` の差分/真偽差を使い、spec「真偽オラクル」の同等性（ステータス一致かつ本文バイト一致または JSON 等価）とラウンド整合で陽性/陰性/判定不能を出す。切り詰め応答（`BodyTruncated`）を比較に使う場合は判定不能にする。
-- 時間差オラクル: #11 `oracle` の時間差（反復計測・ベースライン比較・閾値）に、spec「時間差オラクル」の閾値（ベースライン揺らぎ `M−m ≥ 0.5D` で判定不能、陽性 `≥ M+0.8D`、陰性 `< M+0.5D`）を与える。
+- 時間差オラクル: #11 `oracle` の時間差（反復計測・ベースライン比較・閾値）に、spec「時間差オラクル」の閾値（ベースライン揺らぎ `M−m ≥ 0.5D` で判定不能、陽性 `≥ M+0.8D`、陰性 `< M+0.5D`）を与える。`oracle.TimeDelay` の `TimingRule.MinSamples` は既定3のため、時間差反復回数（2〜5）を明示的に与える（既定のままだと反復2回の設定で常に判定不能になる）。
 - 判定確定と Reasoning は spec「判定の確定と判定根拠」のとおり。Reasoning に応答本文そのものと資格情報を入れない（本文長・同等性・計測時間のみ）。
 - **Assumption（#11）**: `oracle` 基盤は本文バイト比較・JSON 等価・反復計測の統計を提供する。提供形が異なる場合も、本 Check は同じ閾値規則を自前のヘルパーで満たす（spec は観測可能な判定だけを定める）。
 
 ### D10. テスト戦略
-- 契約テスト: `checktest.Run`（#4）に、台本応答を与えた参照シナリオ（真偽陽性・時間差陽性・陰性・判定不能）で合格することを確認する。計画の決定性・計画一致・証拠規則はキットが検査する。
+- 契約テスト: `checktest.Run`（#4）に、台本応答を与えた参照シナリオ（真偽陽性・時間差陽性・陰性・判定不能）で合格することを確認する。計画の決定性・計画一致・証拠規則はキットが検査する。キットの送信経路（レコーダ→計画ガード→フェイク Sender）には `verify.Observer` が無いため、時間差陽性・陰性の台本はフェイク Sender の `Handle` から `oracle.ReportTiming` で計測時間を返す。
 - ルールテスト: D3。`statictest`（#8）＋ 実 Semgrep（#8 と同じ固定版、`WK_REQUIRE_SEMGREP=1`）。
 - ペイロード検証テスト: D6。
 - 計画テスト: 件数・順序・Note・認証コンテキスト選択・数値文脈追加・安全でない例示値のフォールバック・方言設定の反映・`CanonicalPlan` 反復一致。
-- 統合テスト: #7 の実行可能3言語（loopback Compose）。vulnerable→`vulnerable`、fixed→`not_vulnerable`、検証後のデータ不変。送信は #3 の Scope Gate 経由で検証用ネットワークのみ（`allowed_internal_cidrs` 設定は #16/テスト側）。ビルドタグで DB/Compose 必須を分離する。
+- 統合テスト: #7 の実行可能3言語（loopback Compose）。vulnerable→`vulnerable`、fixed→`not_vulnerable`、検証後のデータ不変。送信は #3 の Scope Gate 経由で検証用ネットワークのみ（`allowed_internal_cidrs` 設定は #16/テスト側）。送信チェーンは本番と同じく `verify.Observer`→認証ハーネス→Scope Gate とする（`Observer` が無いと再試行が無効にならず、計測時間も届かないため、時間差オラクルが判定不能になり fixed で `not_vulnerable` が出ない）。ビルドタグで DB/Compose 必須を分離する。
 
 ## Risks / Trade-offs
 
