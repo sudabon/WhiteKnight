@@ -1,0 +1,6 @@
+# Illustrative rates in USD per million tokens. Replace them with your provider's rates.
+pricing:
+  - name: example-commercial
+    currency: USD
+    input_per_1m: "3.00"
+    output_per_1m: "15.00"

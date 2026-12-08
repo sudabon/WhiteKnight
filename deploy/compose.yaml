@@ -1,0 +1,120 @@
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  wk-db:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_USER: whiteknight
+      POSTGRES_DB: whiteknight
+      POSTGRES_PASSWORD: ${WK_DB_PASSWORD:?set WK_DB_PASSWORD in deploy/.env}
+    volumes:
+      - wk-pgdata:/var/lib/postgresql/data
+    networks: [wk-core]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "whiteknight", "-d", "whiteknight"]
+      interval: 5s
+      timeout: 4s
+      start_period: 10s
+      retries: 12
+    restart: unless-stopped
+    logging: *rotated-logs
+
+  wk-engine:
+    image: whiteknight:${WK_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/engine/Dockerfile
+      args:
+        SEMGREP_VERSION: ${WK_SEMGREP_VERSION:-}
+        ENGINE_VERSION: ${WK_IMAGE_TAG:-local}
+    environment:
+      WK_HTTP_ADDR: 0.0.0.0:8080
+      WK_DATABASE_URL: "postgres://whiteknight:${WK_DB_PASSWORD:?set WK_DB_PASSWORD in deploy/.env}@wk-db:5432/whiteknight?sslmode=disable"
+      WK_OPERATORS_FILE: /run/secrets/wk_operators
+      WK_KEKS: ${WK_KEKS:?set WK_KEKS in deploy/.env}
+      WK_ACTIVE_KEK_ID: ${WK_ACTIVE_KEK_ID:-k1}
+      WK_BLOB_DIR: /var/lib/whiteknight/blobs
+      WK_INTAKE_SOURCES_DIR: /var/lib/whiteknight/sources
+      TMPDIR: /var/lib/whiteknight/tmp
+      WK_LLM_ENABLED: "${WK_LLM_ENABLED:-false}"
+      WK_LLM_BASE_URL: "${WK_LLM_BASE_URL:-http://host.docker.internal:8000/v1}"
+      WK_LLM_MODEL: "${WK_LLM_MODEL:-}"
+      WK_LLM_API_KEY: "${WK_LLM_API_KEY:-}"
+      WK_LLM_PRICING_FILE: /etc/whiteknight/pricing.yaml
+      WK_WORKER_CONCURRENCY: "${WK_WORKER_CONCURRENCY:-2}"
+      WK_DEPLOY_MIN_FREE_BYTES: "${WK_DEPLOY_MIN_FREE_BYTES:-4294967296}"
+      WK_DEPLOY_ALLOW_EXEC_DATA: "${WK_DEPLOY_ALLOW_EXEC_DATA:-false}"
+    secrets: [wk_operators]
+    volumes:
+      - type: bind
+        source: ${WK_DATA_DIR:?set WK_DATA_DIR in deploy/.env}
+        target: /var/lib/whiteknight
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WK_DEPLOY_PRICING_FILE:-./pricing.yaml}
+        target: /etc/whiteknight/pricing.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=64m"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    ulimits:
+      core:
+        soft: 0
+        hard: 0
+    pids_limit: 512
+    mem_limit: ${WK_ENGINE_MEM_LIMIT:-8g}
+    init: true
+    stop_grace_period: 40s
+    restart: unless-stopped
+    depends_on:
+      wk-db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WK_PUBLISH_PORT:-8080}:8080"
+    networks: [wk-core, wk-egress]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    logging: *rotated-logs
+
+  wk-proxy:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    profiles: [tls]
+    depends_on:
+      wk-engine:
+        condition: service_healthy
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./secrets/tls:/certs:ro
+    ports:
+      - "${WK_TLS_BIND:-0.0.0.0}:${WK_TLS_PORT:-8443}:8443"
+    networks: [wk-egress]
+    restart: unless-stopped
+    logging: *rotated-logs
+
+networks:
+  wk-core:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${WK_CORE_SUBNET:-172.29.10.0/24}
+  wk-egress:
+    internal: false
+    ipam:
+      config:
+        - subnet: ${WK_EGRESS_SUBNET:-172.29.20.0/24}
+
+volumes:
+  wk-pgdata:
+
+secrets:
+  wk_operators:
+    file: ${WK_DEPLOY_OPERATORS_FILE:-./secrets/operators.yaml}

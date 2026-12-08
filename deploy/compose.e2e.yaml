@@ -1,0 +1,122 @@
+x-e2e-logging: &e2e-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  wk-engine:
+    ports: !reset []
+    networks: !override
+      - wk-core
+      - wk-targets
+      - wk-e2e
+      - wk-e2e-canary
+    volumes:
+      - wk-e2e-data:/var/lib/whiteknight
+      - type: bind
+        source: ./e2e/pricing.yaml
+        target: /etc/whiteknight/pricing.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      WK_LLM_ENABLED: "true"
+      WK_LLM_BASE_URL: "${E2E_LLM_BASE_URL:-http://wk-fake-llm:8080/v1}"
+      WK_LLM_MODEL: "${E2E_LLM_MODEL:-e2e-fake-model}"
+      WK_LLM_API_KEY: "${WK_LLM_API_KEY:-}"
+      WK_SQLI_DIALECTS: postgresql
+      WK_WORKER_CONCURRENCY: "4"
+      WK_DEPLOY_MIN_FREE_BYTES: "1073741824"
+      WK_DEPLOY_ALLOW_EXEC_DATA: "false"
+    restart: "no"
+
+  wk-db:
+    restart: "no"
+
+  wk-fake-llm:
+    image: whiteknight-e2e:${WK_E2E_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/e2e/Dockerfile
+    command: ["/usr/local/bin/wk-fake-llm"]
+    networks: [wk-e2e]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/__wk/stats"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    logging: *e2e-logs
+
+  wk-e2e-canary:
+    image: whiteknight-e2e:${WK_E2E_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/e2e/Dockerfile
+    command: ["/usr/local/bin/wk-canary"]
+    networks: [wk-e2e-canary]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/records"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    logging: *e2e-logs
+
+  wk-e2e-runner:
+    image: whiteknight-e2e:${WK_E2E_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/e2e/Dockerfile
+    profiles: [runner]
+    command: ["/usr/local/bin/wk-e2e.test", "-test.v", "-test.timeout", "60m"]
+    networks: [wk-e2e, wk-e2e-canary]
+    environment:
+      E2E_ENGINE_URL: http://wk-engine:8080
+      E2E_OPERATOR_TOKEN: "${E2E_OPERATOR_TOKEN:-}"
+      E2E_OPERATOR_ID: e2e-operator
+      E2E_FAKE_LLM_URL: http://wk-fake-llm:8080
+      E2E_CANARY_ADMIN_URL: http://wk-e2e-canary:9090
+      E2E_CANARY_URL: http://wk-e2e-canary:8080
+      E2E_MANIFEST_PATH: /e2e/manifest.yaml
+      E2E_DIST_DIR: /e2e/dist
+      E2E_ARTIFACTS_DIR: /out
+      E2E_LLM_MODE: "${E2E_LLM_MODE:-fake}"
+      E2E_EXPECTED_MODEL: "${E2E_LLM_MODEL:-e2e-fake-model}"
+    volumes:
+      - "${E2E_ARTIFACTS_HOST_DIR:-../.e2e/artifacts}:/out"
+    logging: *e2e-logs
+
+  wk-e2e-ui:
+    image: whiteknight-e2e-ui:${WK_E2E_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/e2e/ui.Dockerfile
+    profiles: [runner]
+    networks: [wk-e2e]
+    environment:
+      E2E_ENGINE_URL: http://wk-engine:8080
+      E2E_OPERATOR_TOKEN: "${E2E_OPERATOR_TOKEN:-}"
+      E2E_PROJECT_NAME: V-go-echo
+    volumes:
+      - "${E2E_ARTIFACTS_HOST_DIR:-../.e2e/artifacts}:/out"
+    logging: *e2e-logs
+
+networks:
+  wk-e2e:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${WK_E2E_SUBNET:-172.29.72.0/24}
+  wk-e2e-canary:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${WK_E2E_CANARY_SUBNET:-172.29.71.0/24}
+
+volumes:
+  wk-e2e-data:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=4g,uid=10001,gid=10001,mode=0700,noexec,nosuid,nodev"

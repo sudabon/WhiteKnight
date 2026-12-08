@@ -33,6 +33,10 @@ go.work.sum
 
 # env file
 .env
+/deploy/.env
+/deploy/secrets/
+/deploy/pricing.yaml
+/.e2e/
 
 # Editor/IDE
 # .idea/

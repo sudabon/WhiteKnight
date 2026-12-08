@@ -1,0 +1,20 @@
+services:
+  wk-fake-llm:
+    profiles: [disabled]
+
+  wk-engine:
+    networks: !override
+      - wk-core
+      - wk-targets
+      - wk-e2e
+      - wk-e2e-canary
+      - wk-egress
+    environment:
+      WK_LLM_BASE_URL: "${E2E_LLM_BASE_URL:?set E2E_LLM_BASE_URL for E2E_LLM=real}"
+      WK_LLM_MODEL: "${E2E_LLM_MODEL:?set E2E_LLM_MODEL for E2E_LLM=real}"
+      WK_LLM_API_KEY: "${E2E_LLM_API_KEY:-}"
+
+  wk-e2e-runner:
+    environment:
+      E2E_LLM_MODE: real
+      E2E_EXPECTED_MODEL: "${E2E_LLM_MODEL:?set E2E_LLM_MODEL for E2E_LLM=real}"
