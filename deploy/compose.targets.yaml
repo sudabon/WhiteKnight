@@ -1,0 +1,7 @@
+include:
+  - ../testdata/targets/compose.yaml
+
+services:
+  wk-engine:
+    networks:
+      - wk-targets

@@ -1,0 +1,5 @@
+pricing:
+  - name: e2e-commercial
+    currency: USD
+    input_per_1m: "3.00"
+    output_per_1m: "15.00"

@@ -1,0 +1,208 @@
+{
+  "project_id": "p-1",
+  "state": "awaiting_approval",
+  "candidates": [
+    {
+      "id": "c-1",
+      "class": "bola",
+      "endpoint": {
+        "id": "GET /orders/{id}",
+        "method": "GET",
+        "path_template": "/orders/{id}"
+      },
+      "source_ref": { "file": "handlers/orders.go", "line": 42 },
+      "rationale": "所有者チェックなしで注文 ID を参照している可能性があります。",
+      "tentative_severity": "high",
+      "destructive": false,
+      "approvable": true,
+      "unapprovable_reason": null,
+      "plan": {
+        "base_url": "https://api.shop.example.com",
+        "plan_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+        "requests": [
+          {
+            "auth_ctx": "userA",
+            "method": "GET",
+            "url": "https://api.shop.example.com/orders/1001",
+            "headers": [
+              { "name": "Accept", "value": "application/json" },
+              { "name": "Authorization", "value": "Bearer {{auth:userA}}", "placeholder": true }
+            ],
+            "body": "",
+            "body_encoding": "utf8",
+            "note": "userA 自身の注文を取得するベースライン"
+          },
+          {
+            "auth_ctx": "userB",
+            "method": "GET",
+            "url": "https://api.shop.example.com/orders/1001",
+            "headers": [
+              { "name": "Accept", "value": "application/json" },
+              { "name": "Authorization", "value": "Bearer {{auth:userB}}", "placeholder": true }
+            ],
+            "body": "",
+            "body_encoding": "utf8",
+            "note": "userB で userA の注文 ID 1001 を参照"
+          }
+        ]
+      },
+      "approval": {
+        "status": "none",
+        "approved_by": null,
+        "approved_at": null,
+        "plan_hash": null,
+        "via": null,
+        "destructive_confirmed": null
+      }
+    },
+    {
+      "id": "c-2",
+      "class": "bola_delete",
+      "endpoint": {
+        "id": "DELETE /orders/{id}",
+        "method": "DELETE",
+        "path_template": "/orders/{id}"
+      },
+      "source_ref": { "file": "handlers/orders.go", "line": 98 },
+      "rationale": "他ユーザの注文を削除できる可能性があります。",
+      "tentative_severity": "critical",
+      "destructive": true,
+      "approvable": true,
+      "unapprovable_reason": null,
+      "plan": {
+        "base_url": "https://api.shop.example.com",
+        "plan_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+        "requests": [
+          {
+            "auth_ctx": "userB",
+            "method": "DELETE",
+            "url": "https://api.shop.example.com/orders/1001",
+            "headers": [
+              { "name": "Authorization", "value": "Bearer {{auth:userB}}", "placeholder": true }
+            ],
+            "body": "eyJhY3Rpb24iOiJkZWxldGUifQ==",
+            "body_encoding": "base64",
+            "note": "破壊的な削除リクエスト"
+          }
+        ]
+      },
+      "approval": {
+        "status": "none",
+        "approved_by": null,
+        "approved_at": null,
+        "plan_hash": null,
+        "via": null,
+        "destructive_confirmed": null
+      }
+    },
+    {
+      "id": "c-3",
+      "class": "bola",
+      "endpoint": {
+        "id": "GET /invoices/{id}",
+        "method": "GET",
+        "path_template": "/invoices/{id}"
+      },
+      "source_ref": { "file": "handlers/invoices.go", "line": 17 },
+      "rationale": "請求書 ID の認可検証が不足しています。",
+      "tentative_severity": "medium",
+      "destructive": false,
+      "approvable": false,
+      "unapprovable_reason": {
+        "code": "not_plannable",
+        "message": "order の ID ヒントを持つ非匿名コンテキストが2つ未満"
+      },
+      "plan": null,
+      "approval": {
+        "status": "none",
+        "approved_by": null,
+        "approved_at": null,
+        "plan_hash": null,
+        "via": null,
+        "destructive_confirmed": null
+      }
+    },
+    {
+      "id": "c-4",
+      "class": "sqli",
+      "endpoint": {
+        "id": "GET /products",
+        "method": "GET",
+        "path_template": "/products"
+      },
+      "source_ref": { "file": "handlers/products.go", "line": 65 },
+      "rationale": "検索クエリが SQL 文へ文字列連結されています。",
+      "tentative_severity": "high",
+      "destructive": false,
+      "approvable": true,
+      "unapprovable_reason": null,
+      "plan": {
+        "base_url": "https://api.shop.example.com",
+        "plan_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+        "requests": [
+          {
+            "auth_ctx": "anonymous",
+            "method": "GET",
+            "url": "https://api.shop.example.com/products?q=test",
+            "headers": [],
+            "body": "",
+            "body_encoding": "utf8",
+            "note": "ベースライン検索"
+          }
+        ]
+      },
+      "approval": {
+        "status": "invalidated",
+        "approved_by": null,
+        "approved_at": null,
+        "plan_hash": null,
+        "via": null,
+        "destructive_confirmed": null
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "code": "openapi_default_server",
+      "message": "OpenAPI に servers がないため start_url を使用しました",
+      "source": "normalization",
+      "source_ref": null,
+      "endpoint_id": null
+    },
+    {
+      "code": "route_not_in_openapi",
+      "message": "OpenAPI に未定義のルートを検出しました",
+      "source": "static_analysis",
+      "source_ref": { "file": "routes.go", "line": 30 },
+      "endpoint_id": null
+    },
+    {
+      "code": "endpoint_without_handler",
+      "message": "対応するハンドラが見つかりませんでした",
+      "source": "static_analysis",
+      "source_ref": null,
+      "endpoint_id": "GET /reports"
+    },
+    {
+      "code": "candidate_rejected",
+      "message": "スキーマ不整合により候補を除外しました",
+      "source": "investigation",
+      "source_ref": { "file": "handlers/legacy.go", "line": 12 },
+      "endpoint_id": "POST /legacy"
+    }
+  ],
+  "object_types": [
+    {
+      "kind": "order",
+      "id_field": "id",
+      "id_params": [
+        { "endpoint_id": "GET /orders/{id}", "param": "id" },
+        { "endpoint_id": "DELETE /orders/{id}", "param": "id" }
+      ],
+      "owner_fields": ["user_id"],
+      "tenant_fields": ["tenant_id"],
+      "confidence": "high",
+      "hinted_by": ["userA"]
+    }
+  ]
+}

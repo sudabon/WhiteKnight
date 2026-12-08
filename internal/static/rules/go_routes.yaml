@@ -1,0 +1,174 @@
+rules:
+  - id: wk-go-funcdef
+    languages: [go]
+    severity: INFO
+    message: go function definition
+    metadata:
+      whiteknight:
+        kind: funcdef
+        framework: go
+    pattern-either:
+      - pattern: |
+          func $NAME(...) {
+            ...
+          }
+      - pattern: |
+          func $NAME(...) $RET {
+            ...
+          }
+      - pattern: |
+          func $NAME(...) ($R1, ...) {
+            ...
+          }
+
+  - id: wk-go-methoddef
+    languages: [go]
+    severity: INFO
+    message: go method definition
+    metadata:
+      whiteknight:
+        kind: funcdef
+        framework: go
+    pattern-either:
+      - pattern: |
+          func ($RECV $TYPE) $NAME(...) {
+            ...
+          }
+      - pattern: |
+          func ($RECV $TYPE) $NAME(...) $RET {
+            ...
+          }
+      - pattern: |
+          func ($RECV $TYPE) $NAME(...) ($R1, ...) {
+            ...
+          }
+
+  - id: wk-go-echo-group
+    languages: [go]
+    severity: INFO
+    message: echo route group prefix
+    metadata:
+      whiteknight:
+        kind: prefix
+        framework: echo
+    pattern-either:
+      - pattern: $VAR := $PARENT.Group($PREFIX, ...)
+      - pattern: $VAR = $PARENT.Group($PREFIX, ...)
+
+  - id: wk-go-echo-route-get
+    languages: [go]
+    severity: INFO
+    message: echo GET route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: GET
+    pattern: $RECV.GET($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-post
+    languages: [go]
+    severity: INFO
+    message: echo POST route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: POST
+    pattern: $RECV.POST($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-put
+    languages: [go]
+    severity: INFO
+    message: echo PUT route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: PUT
+    pattern: $RECV.PUT($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-patch
+    languages: [go]
+    severity: INFO
+    message: echo PATCH route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: PATCH
+    pattern: $RECV.PATCH($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-delete
+    languages: [go]
+    severity: INFO
+    message: echo DELETE route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: DELETE
+    pattern: $RECV.DELETE($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-head
+    languages: [go]
+    severity: INFO
+    message: echo HEAD route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: HEAD
+    pattern: $RECV.HEAD($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-options
+    languages: [go]
+    severity: INFO
+    message: echo OPTIONS route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: OPTIONS
+    pattern: $RECV.OPTIONS($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-any
+    languages: [go]
+    severity: INFO
+    message: echo Any route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+        method: "*"
+    pattern: $RECV.Any($PATH, $HANDLER, ...)
+
+  - id: wk-go-echo-route-add
+    languages: [go]
+    severity: INFO
+    message: echo Add route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: echo
+    pattern: $RECV.Add($METHOD, $PATH, $HANDLER, ...)
+
+  - id: wk-go-nethttp-handlefunc
+    languages: [go]
+    severity: INFO
+    message: net/http HandleFunc route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: net/http
+    pattern: $RECV.HandleFunc($PATH, $HANDLER)
+
+  - id: wk-go-nethttp-handle
+    languages: [go]
+    severity: INFO
+    message: net/http Handle route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: net/http
+    pattern: $RECV.Handle($PATH, $HANDLER)

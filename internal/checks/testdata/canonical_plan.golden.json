@@ -1,0 +1,1 @@
+{"v":1,"requests":[{"auth_ctx":"anonymous","method":"POST","url":"https://api.example.com/api/%69tems?z=2\u0026a=1","headers":[{"name":"Accept","value":"application/json"},{"name":"X-Zulu","value":"trace"}],"body":"AP8=","note":"Review item metadata"},{"auth_ctx":"reader","method":"GET","url":"http://api.example.com/?","headers":[],"body":"","note":"Review root metadata"}]}

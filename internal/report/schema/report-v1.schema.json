@@ -1,0 +1,571 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://whiteknight.local/schemas/report-v1.schema.json",
+  "title": "WhiteKnight Vulnerability Report v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generation",
+    "generated_at",
+    "generated_by",
+    "engine_version",
+    "project",
+    "summary",
+    "findings",
+    "inconclusive_findings",
+    "coverage",
+    "placeholders",
+    "notices"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generated_by": {
+      "type": "string"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "project": {
+      "$ref": "#/$defs/project_overview"
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "inconclusive_findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "coverage": {
+      "$ref": "#/$defs/coverage"
+    },
+    "placeholders": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/placeholder"
+      }
+    },
+    "notices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "project_overview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "start_url",
+        "allowed_api_domains",
+        "verification_started_at",
+        "verification_finished_at"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "start_url": { "type": "string" },
+        "allowed_api_domains": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "verification_started_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "verification_finished_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "vulnerable",
+        "inconclusive",
+        "not_vulnerable",
+        "by_class",
+        "by_severity"
+      ],
+      "properties": {
+        "vulnerable": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 },
+        "not_vulnerable": { "type": "integer", "minimum": 0 },
+        "by_class": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/class_summary" }
+        },
+        "by_severity": { "$ref": "#/$defs/severity_counts" }
+      }
+    },
+    "class_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "vulnerable", "inconclusive", "not_vulnerable"],
+      "properties": {
+        "class": { "type": "string" },
+        "vulnerable": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 },
+        "not_vulnerable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "severity_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["critical", "high", "medium", "low", "none"],
+      "properties": {
+        "critical": { "type": "integer", "minimum": 0 },
+        "high": { "type": "integer", "minimum": 0 },
+        "medium": { "type": "integer", "minimum": 0 },
+        "low": { "type": "integer", "minimum": 0 },
+        "none": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "verdict",
+        "class",
+        "class_name",
+        "severity",
+        "endpoint",
+        "source",
+        "handler",
+        "rationale",
+        "reasoning",
+        "inconclusive_reason",
+        "verification_note",
+        "evidence",
+        "reproduction",
+        "remediation"
+      ],
+      "properties": {
+        "candidate_id": { "type": "string" },
+        "verdict": {
+          "type": "string",
+          "enum": ["vulnerable", "not_vulnerable", "inconclusive"]
+        },
+        "class": { "type": "string" },
+        "class_name": { "type": "string" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "endpoint": { "$ref": "#/$defs/endpoint" },
+        "source": {
+          "oneOf": [
+            { "$ref": "#/$defs/source_location" },
+            { "type": "null" }
+          ]
+        },
+        "handler": {
+          "oneOf": [
+            { "$ref": "#/$defs/source_location" },
+            { "type": "null" }
+          ]
+        },
+        "rationale": { "type": "string" },
+        "reasoning": { "type": "string" },
+        "inconclusive_reason": {
+          "oneOf": [
+            { "$ref": "#/$defs/inconclusive_reason" },
+            { "type": "null" }
+          ]
+        },
+        "verification_note": {
+          "oneOf": [
+            { "$ref": "#/$defs/verification_note" },
+            { "type": "null" }
+          ]
+        },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "reproduction": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reproduction_step" }
+        },
+        "remediation": { "$ref": "#/$defs/remediation" }
+      }
+    },
+    "severity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rating", "basis", "cvss", "note"],
+      "properties": {
+        "rating": {
+          "type": "string",
+          "enum": ["none", "low", "medium", "high", "critical"]
+        },
+        "basis": {
+          "type": "string",
+          "enum": ["cvss_v3.1_guideline", "tentative"]
+        },
+        "cvss": {
+          "oneOf": [
+            { "$ref": "#/$defs/cvss" },
+            { "type": "null" }
+          ]
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "cvss": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "vector", "base_score"],
+      "properties": {
+        "version": { "type": "string", "const": "3.1" },
+        "vector": { "type": "string" },
+        "base_score": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "path"],
+      "properties": {
+        "id": { "type": "string" },
+        "method": { "type": "string" },
+        "path": { "type": "string" }
+      }
+    },
+    "source_location": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line"],
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "inconclusive_reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    },
+    "verification_note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["origin", "text", "disclaimer"],
+      "properties": {
+        "origin": { "type": "string" },
+        "text": { "type": "string" },
+        "model": { "type": "string" },
+        "disclaimer": { "type": "string" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "error", "exchanges"],
+      "properties": {
+        "available": { "type": "boolean" },
+        "error": { "type": ["string", "null"] },
+        "exchanges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/exchange" }
+        }
+      }
+    },
+    "exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seq",
+        "auth_context",
+        "plan_index",
+        "audit_event_id",
+        "started_at",
+        "duration_ms",
+        "request",
+        "response",
+        "error"
+      ],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 0 },
+        "auth_context": { "type": "string" },
+        "plan_index": { "type": ["integer", "null"], "minimum": 0 },
+        "audit_event_id": { "type": ["string", "null"] },
+        "started_at": { "type": "string", "format": "date-time" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "request": {
+          "oneOf": [
+            { "$ref": "#/$defs/http_request" },
+            { "type": "null" }
+          ]
+        },
+        "response": {
+          "oneOf": [
+            { "$ref": "#/$defs/http_response" },
+            { "type": "null" }
+          ]
+        },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "http_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "url", "headers", "body"],
+      "properties": {
+        "method": { "type": "string" },
+        "url": { "type": "string" },
+        "headers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/header" }
+        },
+        "body": {
+          "oneOf": [
+            { "$ref": "#/$defs/body" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "http_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "headers", "body"],
+      "properties": {
+        "status": { "type": "integer", "minimum": 0 },
+        "headers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/header" }
+        },
+        "body": {
+          "oneOf": [
+            { "$ref": "#/$defs/body" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["encoding", "content", "truncated", "omitted_reason"],
+      "properties": {
+        "encoding": {
+          "type": "string",
+          "enum": ["utf8", "base64"]
+        },
+        "content": { "type": "string" },
+        "truncated": { "type": "boolean" },
+        "omitted_reason": { "type": ["string", "null"] }
+      }
+    },
+    "reproduction_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["step", "description", "auth_context", "curl", "note", "observed"],
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "description": { "type": "string" },
+        "auth_context": { "type": "string" },
+        "curl": { "type": "string" },
+        "note": { "type": ["string", "null"] },
+        "observed": { "$ref": "#/$defs/observed_result" }
+      }
+    },
+    "observed_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "duration_ms", "error"],
+      "properties": {
+        "status": { "type": ["integer", "null"], "minimum": 0 },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["template", "llm"],
+      "properties": {
+        "template": { "$ref": "#/$defs/remediation_template" },
+        "llm": { "$ref": "#/$defs/llm_remediation" }
+      }
+    },
+    "remediation_template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "summary", "actions", "references"],
+      "properties": {
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "references": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/reference" }
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "url"],
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "llm_remediation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "text", "disclaimer"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["generated", "disabled", "failed", "skipped"]
+        },
+        "text": { "type": ["string", "null"] },
+        "disclaimer": { "type": ["string", "null"] }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "endpoints_total",
+        "endpoints_with_handler",
+        "warning_counts",
+        "warnings",
+        "warnings_truncated",
+        "candidates",
+        "unverified_candidates"
+      ],
+      "properties": {
+        "endpoints_total": { "type": "integer", "minimum": 0 },
+        "endpoints_with_handler": { "type": "integer", "minimum": 0 },
+        "warning_counts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/warning_count" }
+        },
+        "warnings": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coverage_warning" }
+        },
+        "warnings_truncated": { "type": "boolean" },
+        "candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/candidate_class_coverage" }
+        },
+        "unverified_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/unverified_candidate" }
+        }
+      }
+    },
+    "warning_count": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "count"],
+      "properties": {
+        "code": { "type": "string" },
+        "count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "coverage_warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "file", "line", "endpoint_id"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "file": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "endpoint_id": { "type": ["string", "null"] }
+      }
+    },
+    "candidate_class_coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "total", "verified", "vulnerable", "inconclusive", "not_vulnerable"],
+      "properties": {
+        "class": { "type": "string" },
+        "total": { "type": "integer", "minimum": 0 },
+        "verified": { "type": "integer", "minimum": 0 },
+        "vulnerable": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 },
+        "not_vulnerable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "unverified_candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate_id", "class", "endpoint_id", "source", "reason", "reason_code", "detail"],
+      "properties": {
+        "candidate_id": { "type": "string" },
+        "class": { "type": "string" },
+        "endpoint_id": { "type": "string" },
+        "source": {
+          "oneOf": [
+            { "$ref": "#/$defs/source_location" },
+            { "type": "null" }
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": ["not_plannable", "not_approvable", "not_approved"]
+        },
+        "reason_code": {
+          "type": ["string", "null"],
+          "enum": ["out_of_scope", "not_plannable", "plan_rejected", "check_unavailable", "not_planned", null]
+        },
+        "detail": { "type": "string" }
+      }
+    },
+    "placeholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["placeholder", "auth_context", "kind", "headers"],
+      "properties": {
+        "placeholder": { "type": "string" },
+        "auth_context": { "type": "string" },
+        "kind": { "type": "string" },
+        "headers": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

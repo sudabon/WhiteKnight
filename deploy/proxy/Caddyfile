@@ -1,0 +1,11 @@
+{
+	auto_https off
+}
+
+https://:8443 {
+	tls /certs/cert.pem /certs/key.pem
+	request_body {
+		max_size 224MiB
+	}
+	reverse_proxy wk-engine:8080
+}

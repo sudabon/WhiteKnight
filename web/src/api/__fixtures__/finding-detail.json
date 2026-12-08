@@ -1,0 +1,98 @@
+{
+  "id": "f-1",
+  "candidate_id": "c-1",
+  "class": "bola",
+  "endpoint_id": "GET /orders/{id}",
+  "source_ref": { "file": "handlers/orders.go", "line": 42 },
+  "tentative_severity": "high",
+  "destructive": false,
+  "verdict": "vulnerable",
+  "reason_code": "bola_cross_user_read",
+  "reasoning": "userB で userA の注文 1001 を 200 OK で取得できました。",
+  "llm_note": null,
+  "plan_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+  "exchange_count": 3,
+  "started_at": "2026-01-01T00:10:00.000Z",
+  "finished_at": "2026-01-01T00:10:02.000Z",
+  "exchanges": [
+    {
+      "seq": 1,
+      "plan_index": 0,
+      "auth_ctx": "userA",
+      "audit_exchange_id": "ex-audit-1",
+      "request": {
+        "method": "GET",
+        "url": "https://api.shop.example.com/orders/1001",
+        "headers": {
+          "Accept": ["application/json"],
+          "Authorization": ["Bearer ****"]
+        },
+        "body": "",
+        "body_encoding": "utf8",
+        "body_truncated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": "{\"id\":1001,\"owner\":\"userA\"}",
+        "body_encoding": "utf8",
+        "body_truncated": false
+      },
+      "error_kind": null,
+      "started_at": "2026-01-01T00:10:00.100Z",
+      "duration_ms": 42,
+      "network_duration_ms": 38
+    },
+    {
+      "seq": 2,
+      "plan_index": 1,
+      "auth_ctx": "userB",
+      "audit_exchange_id": "ex-audit-2",
+      "request": {
+        "method": "GET",
+        "url": "https://api.shop.example.com/orders/1001",
+        "headers": {
+          "Accept": ["application/json"],
+          "Authorization": ["Bearer ****"]
+        },
+        "body": "eyJpZCI6MTAwMX0=",
+        "body_encoding": "base64",
+        "body_truncated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/octet-stream"]
+        },
+        "body": "AQIDBA==",
+        "body_encoding": "base64",
+        "body_truncated": true
+      },
+      "error_kind": null,
+      "started_at": "2026-01-01T00:10:00.200Z",
+      "duration_ms": 51,
+      "network_duration_ms": 45
+    },
+    {
+      "seq": 3,
+      "plan_index": 2,
+      "auth_ctx": "anonymous",
+      "audit_exchange_id": "ex-audit-3",
+      "request": {
+        "method": "GET",
+        "url": "https://api.shop.example.com/orders/1001",
+        "headers": {},
+        "body": "",
+        "body_encoding": "utf8",
+        "body_truncated": false
+      },
+      "response": null,
+      "error_kind": "timeout",
+      "started_at": "2026-01-01T00:10:01.000Z",
+      "duration_ms": 15000,
+      "network_duration_ms": null
+    }
+  ]
+}

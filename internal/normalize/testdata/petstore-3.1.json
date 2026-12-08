@@ -1,0 +1,95 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Petstore", "version": "1.0.0"},
+  "servers": [{"url": "/api/v2/"}],
+  "paths": {
+    "/pets/{petId}": {
+      "get": {
+        "operationId": "getPet",
+        "security": [{"oidc": ["pets:read"]}],
+        "parameters": [
+          {"name": "petId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "fields", "in": "query", "style": "form", "explode": false, "schema": {"type": ["array", "null"], "items": {"type": "string"}}}
+        ],
+        "responses": {
+          "2XX": {
+            "description": "A pet",
+            "content": {"application/hal+json": {"schema": {"$ref": "#/components/schemas/Pet"}}}
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updatePet",
+        "security": [{"oidc": ["pets:write"]}],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {"schema": {"$ref": "#/components/schemas/PetPatch"}},
+            "application/xml": {"schema": {"type": "string"}}
+          }
+        },
+        "responses": {"200": {"description": "Updated"}}
+      }
+    },
+    "/pets/{petId}/photo": {
+      "put": {
+        "operationId": "uploadPhoto",
+        "requestBody": {
+          "required": true,
+          "content": {"image/png": {"schema": {"type": "string", "contentEncoding": "base64"}}}
+        },
+        "responses": {"204": {"description": "Stored"}}
+      }
+    },
+    "/users/{userId}": {
+      "get": {
+        "operationId": "getUser",
+        "description": "Returns a user. Admin only.",
+        "responses": {
+          "200": {
+            "description": "A user",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/User"}}}
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "petAdopted": {"post": {"responses": {"200": {"description": "ok"}}}}
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "required": ["id", "name"],
+        "properties": {
+          "id": {"type": "string", "format": "uuid"},
+          "name": {"type": "string", "examples": ["Rex", "Fido"]},
+          "age": {"type": ["integer", "null"], "exclusiveMinimum": 0, "maximum": 40},
+          "tags": {"type": "array", "items": {"type": "string"}, "maxItems": 10},
+          "ownerId": {"type": "string"},
+          "orgId": {"type": "string"},
+          "external": {"$ref": "https://schemas.example.com/external.json"}
+        }
+      },
+      "PetPatch": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "nickname": {"type": ["string", "integer"]}
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "integer"},
+          "role": {"type": "string", "enum": ["admin", "member"], "default": "member"},
+          "tenantId": {"type": "string"}
+        }
+      }
+    },
+    "securitySchemes": {
+      "oidc": {"type": "openIdConnect", "openIdConnectUrl": "https://auth.example.com/.well-known/openid-configuration"},
+      "mtls": {"type": "mutualTLS"}
+    }
+  }
+}

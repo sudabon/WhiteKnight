@@ -1,0 +1,31 @@
+{
+  "auth_contexts": [
+    {
+      "name": "userA",
+      "kind": "bearer",
+      "secret": "****",
+      "credential_headers": ["Authorization"],
+      "credential_preview": [
+        { "name": "Authorization", "value": "Bearer {{auth:userA}}" }
+      ],
+      "known_object_ids": {
+        "order": ["1001", "1002"]
+      },
+      "created_by": "operator",
+      "created_at": "2026-01-01T00:01:00.000Z"
+    },
+    {
+      "name": "adminKey",
+      "kind": "apikey",
+      "secret": "****",
+      "header_name": "X-API-Key",
+      "credential_headers": ["X-API-Key"],
+      "credential_preview": [
+        { "name": "X-API-Key", "value": "{{auth:adminKey}}" }
+      ],
+      "known_object_ids": {},
+      "created_by": "operator",
+      "created_at": "2026-01-01T00:02:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,242 @@
+rules:
+  - id: wk-py-funcdef
+    languages: [python]
+    severity: INFO
+    message: python function definition
+    metadata:
+      whiteknight:
+        kind: funcdef
+        framework: python
+    pattern: |
+      def $NAME(...):
+        ...
+
+  - id: wk-py-fastapi-router-prefix
+    languages: [python]
+    severity: INFO
+    message: fastapi APIRouter prefix
+    metadata:
+      whiteknight:
+        kind: prefix
+        framework: fastapi
+    pattern-either:
+      - pattern: $VAR = APIRouter(..., prefix=$PREFIX, ...)
+      - pattern: $VAR = fastapi.APIRouter(..., prefix=$PREFIX, ...)
+
+  - id: wk-py-flask-blueprint-prefix
+    languages: [python]
+    severity: INFO
+    message: flask Blueprint url_prefix
+    metadata:
+      whiteknight:
+        kind: prefix
+        framework: flask
+    pattern-either:
+      - pattern: $VAR = Blueprint($BPNAME, ..., url_prefix=$PREFIX, ...)
+      - pattern: $VAR = flask.Blueprint($BPNAME, ..., url_prefix=$PREFIX, ...)
+
+  - id: wk-py-fastapi-include-router-prefix
+    languages: [python]
+    severity: INFO
+    message: fastapi include_router with prefix
+    metadata:
+      whiteknight:
+        kind: mount
+        framework: fastapi
+    pattern: $RECV.include_router($ROUTER, ..., prefix=$PREFIX, ...)
+
+  - id: wk-py-fastapi-include-router
+    languages: [python]
+    severity: INFO
+    message: fastapi include_router without prefix
+    metadata:
+      whiteknight:
+        kind: mount
+        framework: fastapi
+    patterns:
+      - pattern: $RECV.include_router($ROUTER, ...)
+      - pattern-not: $RECV.include_router($ROUTER, ..., prefix=$PREFIX, ...)
+
+  - id: wk-py-flask-register-blueprint-prefix
+    languages: [python]
+    severity: INFO
+    message: flask register_blueprint with url_prefix
+    metadata:
+      whiteknight:
+        kind: mount
+        framework: flask
+    pattern: $RECV.register_blueprint($ROUTER, ..., url_prefix=$PREFIX, ...)
+
+  - id: wk-py-flask-register-blueprint
+    languages: [python]
+    severity: INFO
+    message: flask register_blueprint without url_prefix
+    metadata:
+      whiteknight:
+        kind: mount
+        framework: flask
+    patterns:
+      - pattern: $RECV.register_blueprint($ROUTER, ...)
+      - pattern-not: $RECV.register_blueprint($ROUTER, ..., url_prefix=$PREFIX, ...)
+
+  - id: wk-py-route-get
+    languages: [python]
+    severity: INFO
+    message: python GET route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: GET
+    pattern: |
+      @$RECV.get($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-post
+    languages: [python]
+    severity: INFO
+    message: python POST route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: POST
+    pattern: |
+      @$RECV.post($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-put
+    languages: [python]
+    severity: INFO
+    message: python PUT route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: PUT
+    pattern: |
+      @$RECV.put($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-patch
+    languages: [python]
+    severity: INFO
+    message: python PATCH route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: PATCH
+    pattern: |
+      @$RECV.patch($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-delete
+    languages: [python]
+    severity: INFO
+    message: python DELETE route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: DELETE
+    pattern: |
+      @$RECV.delete($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-head
+    languages: [python]
+    severity: INFO
+    message: python HEAD route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: HEAD
+    pattern: |
+      @$RECV.head($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-route-options
+    languages: [python]
+    severity: INFO
+    message: python OPTIONS route decorator
+    metadata:
+      whiteknight:
+        kind: route
+        framework: python_auto
+        method: OPTIONS
+    pattern: |
+      @$RECV.options($PATH, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-flask-route-methods
+    languages: [python]
+    severity: INFO
+    message: flask route decorator with methods
+    metadata:
+      whiteknight:
+        kind: route
+        framework: flask
+    pattern: |
+      @$RECV.route($PATH, ..., methods=$METHODS, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-flask-route-default
+    languages: [python]
+    severity: INFO
+    message: flask route decorator without methods
+    metadata:
+      whiteknight:
+        kind: route
+        framework: flask
+        method: GET
+    patterns:
+      - pattern: |
+          @$RECV.route($PATH, ...)
+          def $HANDLER(...):
+            ...
+      - pattern-not: |
+          @$RECV.route($PATH, ..., methods=$METHODS, ...)
+          def $HANDLER(...):
+            ...
+
+  - id: wk-py-fastapi-api-route-methods
+    languages: [python]
+    severity: INFO
+    message: fastapi api_route decorator with methods
+    metadata:
+      whiteknight:
+        kind: route
+        framework: fastapi
+    pattern: |
+      @$RECV.api_route($PATH, ..., methods=$METHODS, ...)
+      def $HANDLER(...):
+        ...
+
+  - id: wk-py-fastapi-api-route-default
+    languages: [python]
+    severity: INFO
+    message: fastapi api_route decorator without methods
+    metadata:
+      whiteknight:
+        kind: route
+        framework: fastapi
+        method: GET
+    patterns:
+      - pattern: |
+          @$RECV.api_route($PATH, ...)
+          def $HANDLER(...):
+            ...
+      - pattern-not: |
+          @$RECV.api_route($PATH, ..., methods=$METHODS, ...)
+          def $HANDLER(...):
+            ...

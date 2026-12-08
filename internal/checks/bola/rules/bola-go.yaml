@@ -1,0 +1,102 @@
+# BOLA (broken object level authorization) hotspot rules for Go.
+#
+# A finding is a DB fetch call that receives a value derived from a path
+# parameter inside a function that has no owner/tenant check. The whole call
+# is the sink, so the reported line is the line where the call starts.
+#
+# Owner checks are recognized in three forms, all matched by the single
+# owner/tenant name regex below (separators "_" and "-" and case are ignored;
+# the vocabulary matches the normalizer's owner/tenant field inference):
+#   (a) a comparison whose one side ends in an owner/tenant name and whose
+#       other side is not a literal,
+#   (b) a SQL string that compares an owner/tenant column with a bind
+#       placeholder (a JOIN condition has no placeholder and does not count),
+#   (c) an ORM filter keyed by an owner/tenant name.
+rules:
+  - id: wk-bola-go-database-sql
+    mode: taint
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A path parameter reaches a database/sql fetch without an owner or tenant
+      check in the same function.
+    metadata:
+      whiteknight:
+        class: bola
+        sink_kind: db_fetch
+    pattern-sources: &sources
+      - pattern: $C.Param(...)
+      - pattern: $R.PathValue(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.Query(...)
+              - pattern: $DB.QueryContext(...)
+              - pattern: $DB.QueryRow(...)
+              - pattern: $DB.QueryRowContext(...)
+          - pattern-not-inside: &owner-check
+              patterns:
+                - pattern-either:
+                    - pattern: func $F(...) { $...BODY }
+                    - pattern: func $F(...) $RET { $...BODY }
+                    - pattern: func(...) { $...BODY }
+                    - pattern: func(...) $RET { $...BODY }
+                - metavariable-pattern:
+                    metavariable: $...BODY
+                    patterns:
+                      - pattern-either:
+                          # (a) comparison
+                          - patterns:
+                              - pattern-either:
+                                  - pattern: $X.$OWN == $Y
+                                  - pattern: $Y == $X.$OWN
+                                  - pattern: $X.$OWN != $Y
+                                  - pattern: $Y != $X.$OWN
+                                  - pattern: $X["$OWN"] == $Y
+                                  - pattern: $Y == $X["$OWN"]
+                                  - pattern: $X["$OWN"] != $Y
+                                  - pattern: $Y != $X["$OWN"]
+                                  - pattern: $OWN == $Y
+                                  - pattern: $Y == $OWN
+                                  - pattern: $OWN != $Y
+                                  - pattern: $Y != $OWN
+                              - metavariable-regex:
+                                  metavariable: $Y
+                                  regex: >-
+                                    ^(?!["'`]|[-+]?\.?[0-9]|(?:nil|null|undefined|None|True|False|true|false)$)
+                          # (b) SQL string
+                          - patterns:
+                              - pattern: $OWN
+                              - metavariable-pattern:
+                                  metavariable: $OWN
+                                  pattern: '"..."'
+                          # (c) ORM filter
+                          - pattern: '$Q.Where(&$T{..., $OWN: $V, ...}, ...)'
+                          - pattern: '$Q.Where($T{..., $OWN: $V, ...}, ...)'
+                          - pattern: '$Q.Where(map[$KT]$VT{..., "$OWN": $V, ...}, ...)'
+                      - metavariable-regex:
+                          metavariable: $OWN
+                          regex: >-
+                            (?i)^(?:["'`][\s\S]*?\b)?[_-]*(?:o[_-]*w[_-]*n[_-]*e[_-]*r|o[_-]*w[_-]*n[_-]*e[_-]*r[_-]*i[_-]*d|u[_-]*s[_-]*e[_-]*r[_-]*i[_-]*d|c[_-]*r[_-]*e[_-]*a[_-]*t[_-]*e[_-]*d[_-]*b[_-]*y|a[_-]*u[_-]*t[_-]*h[_-]*o[_-]*r[_-]*i[_-]*d|a[_-]*c[_-]*c[_-]*o[_-]*u[_-]*n[_-]*t[_-]*i[_-]*d|c[_-]*u[_-]*s[_-]*t[_-]*o[_-]*m[_-]*e[_-]*r[_-]*i[_-]*d|m[_-]*e[_-]*m[_-]*b[_-]*e[_-]*r[_-]*i[_-]*d|u[_-]*i[_-]*d|t[_-]*e[_-]*n[_-]*a[_-]*n[_-]*t|t[_-]*e[_-]*n[_-]*a[_-]*n[_-]*t[_-]*i[_-]*d|o[_-]*r[_-]*g[_-]*i[_-]*d|o[_-]*r[_-]*g[_-]*a[_-]*n[_-]*i[_-]*z[_-]*a[_-]*t[_-]*i[_-]*o[_-]*n[_-]*i[_-]*d|o[_-]*r[_-]*g[_-]*a[_-]*n[_-]*i[_-]*s[_-]*a[_-]*t[_-]*i[_-]*o[_-]*n[_-]*i[_-]*d|w[_-]*o[_-]*r[_-]*k[_-]*s[_-]*p[_-]*a[_-]*c[_-]*e[_-]*i[_-]*d|t[_-]*e[_-]*a[_-]*m[_-]*i[_-]*d|c[_-]*o[_-]*m[_-]*p[_-]*a[_-]*n[_-]*y[_-]*i[_-]*d)[_-]*(?:$|\s*=\s*(?:\$\d+|\?|:\w+|%s|%\(\w+\)s))
+
+  - id: wk-bola-go-gorm
+    mode: taint
+    languages: [go]
+    severity: WARNING
+    message: >-
+      A path parameter reaches a GORM fetch without an owner or tenant check in
+      the same function.
+    metadata:
+      whiteknight:
+        class: bola
+        sink_kind: db_fetch
+    pattern-sources: *sources
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.First(...)
+              - pattern: $DB.Take(...)
+              - pattern: $DB.Find(...)
+              - pattern: $DB.Where(...)
+              - pattern: $DB.Raw(...)
+          - pattern-not-inside: *owner-check

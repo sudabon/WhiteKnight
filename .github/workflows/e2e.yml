@@ -1,0 +1,90 @@
+name: Deployment and E2E checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "23 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Phase 1 acceptance E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Run Phase 1 acceptance E2E
+        run: make e2e
+
+      - name: Upload E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts
+          path: .e2e/artifacts
+          if-no-files-found: error
+
+  deploy-smoke:
+    name: Deployment smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Check example environment
+        run: deploy/scripts/check-env-example.sh
+
+      - name: Follow the Linux deployment guide
+        run: deploy/scripts/readme-walkthrough.sh
+
+      - name: Run deployment smoke
+        run: make deploy-smoke
+
+  image-arm64:
+    name: Build and check arm64 images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build arm64 engine image
+        run: |
+          docker buildx build --platform linux/arm64 --load \
+            --build-arg "SEMGREP_VERSION=$(make -s semgrep-version)" \
+            --tag wk-engine-arm64-check:latest --file deploy/engine/Dockerfile .
+
+      - name: Verify bundled Semgrep and runtime user on arm64
+        run: |
+          version=$(docker run --platform linux/arm64 --rm --entrypoint semgrep wk-engine-arm64-check:latest --version)
+          printf 'semgrep --version: %s\n' "$version"
+          test "$version" = "$(make -s semgrep-version)"
+          test "$(docker run --platform linux/arm64 --rm --entrypoint id wk-engine-arm64-check:latest -u)" = 10001
+          docker run --platform linux/arm64 --rm --entrypoint ls wk-engine-arm64-check:latest /opt/whiteknight/web/index.html
+
+      - name: Build arm64 E2E runner image
+        run: |
+          docker buildx build --platform linux/arm64 --load \
+            --tag wk-e2e-arm64-check:latest --file deploy/e2e/Dockerfile .
+          docker run --platform linux/arm64 --rm wk-e2e-arm64-check:latest ls /e2e/dist /e2e/manifest.yaml
+
+      - name: Build arm64 E2E UI image
+        run: |
+          docker buildx build --platform linux/arm64 --load \
+            --tag wk-e2e-ui-arm64-check:latest --file deploy/e2e/ui.Dockerfile .

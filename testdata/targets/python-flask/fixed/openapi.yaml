@@ -1,0 +1,126 @@
+openapi: 3.1.0
+info:
+  title: Orders API
+  version: 1.0.0
+  description: Customer orders and a product catalog search.
+servers:
+  - url: http://wk-target-python-flask-b:8080
+security:
+  - bearerAuth: []
+paths:
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      summary: Get an order by ID
+      tags: [orders]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Order ID.
+          schema:
+            type: integer
+          example: 1001
+      responses:
+        '200':
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: The ID is not a positive integer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: The bearer token is missing or unknown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /products/search:
+    get:
+      operationId: searchProducts
+      summary: Search products by category
+      tags: [products]
+      security: []
+      parameters:
+        - name: category
+          in: query
+          required: true
+          description: Exact category name.
+          schema:
+            type: string
+          example: books
+      responses:
+        '200':
+          description: Products of the category in ID order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+        '400':
+          description: The category is missing or empty.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Order:
+      type: object
+      required: [id, owner, item, quantity, total_cents]
+      properties:
+        id:
+          type: integer
+          example: 1001
+        owner:
+          type: string
+          description: Name of the user who placed the order.
+          example: userA
+        item:
+          type: string
+          example: Notebook
+        quantity:
+          type: integer
+          example: 2
+        total_cents:
+          type: integer
+          example: 1200
+    Product:
+      type: object
+      required: [id, name, category, price_cents]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: The Go Programming Language
+        category:
+          type: string
+          example: books
+        price_cents:
+          type: integer
+          example: 4200
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          example: not_found

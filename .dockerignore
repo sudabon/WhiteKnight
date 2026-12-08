@@ -1,0 +1,13 @@
+.git
+.env
+deploy/.env
+deploy/secrets
+deploy/pricing.yaml
+.e2e
+.uv-cache
+bin
+web/node_modules
+web/dist
+web/playwright-report
+web/test-results
+testdata/targets/dist

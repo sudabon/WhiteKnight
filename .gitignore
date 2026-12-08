@@ -2,6 +2,7 @@
 # https://github.com/github/gitignore/blob/main/community/Golang/Go.AllowList.gitignore
 #
 # Binaries for programs and plugins
+bin/
 *.exe
 *.exe~
 *.dll
@@ -21,6 +22,10 @@ profile.cov
 
 # Dependency directories (remove the comment below to include it)
 # vendor/
+/web/node_modules/
+/web/dist/
+/web/playwright-report/
+/web/test-results/
 
 # Go workspace file
 go.work
@@ -28,6 +33,10 @@ go.work.sum
 
 # env file
 .env
+/deploy/.env
+/deploy/secrets/
+/deploy/pricing.yaml
+/.e2e/
 
 # Editor/IDE
 # .idea/

@@ -1,0 +1,176 @@
+rules:
+  - id: wk-js-funcdef
+    languages: [javascript, typescript]
+    severity: INFO
+    message: js/ts function definition
+    metadata:
+      whiteknight:
+        kind: funcdef
+        framework: express
+    pattern-either:
+      - pattern: |
+          function $NAME(...) {
+            ...
+          }
+      - pattern: |
+          const $NAME = (...) => {
+            ...
+          }
+      - pattern: |
+          let $NAME = (...) => {
+            ...
+          }
+      - pattern: |
+          var $NAME = (...) => {
+            ...
+          }
+      - pattern: |
+          const $NAME = function(...) {
+            ...
+          }
+      - pattern: |
+          let $NAME = function(...) {
+            ...
+          }
+      - pattern: |
+          var $NAME = function(...) {
+            ...
+          }
+
+  - id: wk-express-mount
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express router mount
+    metadata:
+      whiteknight:
+        kind: mount
+        framework: express
+    pattern: $RECV.use($PREFIX, $ROUTER)
+
+  - id: wk-express-route-get
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express GET route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: GET
+    pattern: $RECV.get($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-post
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express POST route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: POST
+    pattern: $RECV.post($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-put
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express PUT route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: PUT
+    pattern: $RECV.put($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-patch
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express PATCH route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: PATCH
+    pattern: $RECV.patch($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-delete
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express DELETE route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: DELETE
+    pattern: $RECV.delete($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-head
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express HEAD route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: HEAD
+    pattern: $RECV.head($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-options
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express OPTIONS route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: OPTIONS
+    pattern: $RECV.options($PATH, ..., $HANDLER)
+
+  - id: wk-express-route-all
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express ALL route
+    metadata:
+      whiteknight:
+        kind: route
+        framework: express
+        method: "*"
+    pattern: $RECV.all($PATH, ..., $HANDLER)
+
+  - id: wk-express-chained-route-1
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express chained route step 1
+    metadata:
+      whiteknight:
+        kind: route_chain
+        framework: express
+    pattern: $RECV.route($PATH).$METHOD(..., $HANDLER)
+
+  - id: wk-express-chained-route-2
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express chained route step 2
+    metadata:
+      whiteknight:
+        kind: route_chain
+        framework: express
+    pattern: $RECV.route($PATH).$M1(...).$METHOD(..., $HANDLER)
+
+  - id: wk-express-chained-route-3
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express chained route step 3
+    metadata:
+      whiteknight:
+        kind: route_chain
+        framework: express
+    pattern: $RECV.route($PATH).$M1(...).$M2(...).$METHOD(..., $HANDLER)
+
+  - id: wk-express-chained-route-4
+    languages: [javascript, typescript]
+    severity: INFO
+    message: express chained route step 4
+    metadata:
+      whiteknight:
+        kind: route_chain
+        framework: express
+    pattern: $RECV.route($PATH).$M1(...).$M2(...).$M3(...).$METHOD(..., $HANDLER)

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="{{.MetaCSP}}">
+<title>脆弱性診断レポート - {{.Doc.Project.Name}}</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.6;color:#1f2937;background:#f8fafc;margin:0;padding:24px}
+main{max-width:1040px;margin:0 auto;background:#ffffff;padding:32px;border:1px solid #e2e8f0;border-radius:8px}
+h1,h2,h3,h4,h5{color:#0f172a;margin-top:1.5em}
+h1{margin-top:0;border-bottom:2px solid #0f172a;padding-bottom:8px}
+h2{border-bottom:1px solid #cbd5e1;padding-bottom:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0 20px;font-size:0.94rem}
+th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;vertical-align:top;word-break:break-word}
+th{background:#f1f5f9;font-weight:600}
+pre{background:#0f172a;color:#f8fafc;padding:12px 14px;border-radius:6px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-size:0.86rem}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+.finding{border:1px solid #cbd5e1;border-radius:6px;padding:16px 20px;margin:16px 0;background:#ffffff}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:0.82rem;font-weight:700;text-transform:uppercase;background:#e2e8f0;color:#0f172a}
+.badge-critical{background:#991b1b;color:#ffffff}
+.badge-high{background:#dc2626;color:#ffffff}
+.badge-medium{background:#d97706;color:#ffffff}
+.badge-low{background:#2563eb;color:#ffffff}
+.badge-none{background:#64748b;color:#ffffff}
+.note{background:#fefce8;border-left:4px solid #eab308;padding:10px 14px;margin:10px 0}
+.muted{color:#475569;font-size:0.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>脆弱性診断レポート</h1>
+
+<section id="overview">
+<h2>診断概要</h2>
+<table>
+<tbody>
+<tr><th>プロジェクト ID</th><td><code>{{.Doc.Project.ID}}</code></td></tr>
+<tr><th>プロジェクト名</th><td>{{.Doc.Project.Name}}</td></tr>
+<tr><th>開始 URL</th><td><code>{{.Doc.Project.StartURL}}</code></td></tr>
+<tr><th>許可 API ドメイン</th><td>{{join .Doc.Project.AllowedAPIDomains ", "}}</td></tr>
+<tr><th>検証開始時刻</th><td>{{formatOptTS .Doc.Project.VerificationStartedAt}}</td></tr>
+<tr><th>検証終了時刻</th><td>{{formatOptTS .Doc.Project.VerificationFinishedAt}}</td></tr>
+<tr><th>世代番号</th><td>{{.Doc.Generation}}</td></tr>
+<tr><th>生成時刻</th><td>{{formatTS .Doc.GeneratedAt}}</td></tr>
+<tr><th>生成者</th><td>{{.Doc.GeneratedBy}}</td></tr>
+<tr><th>エンジン版</th><td><code>{{.Doc.EngineVersion}}</code></td></tr>
+<tr><th>スキーマ版</th><td><code>{{.Doc.SchemaVersion}}</code></td></tr>
+</tbody>
+</table>
+
+<h3>件数サマリ</h3>
+<table>
+<thead><tr><th>判定</th><th>件数</th></tr></thead>
+<tbody>
+<tr><td>vulnerable</td><td>{{.Doc.Summary.Vulnerable}}</td></tr>
+<tr><td>inconclusive</td><td>{{.Doc.Summary.Inconclusive}}</td></tr>
+<tr><td>not_vulnerable</td><td>{{.Doc.Summary.NotVulnerable}}</td></tr>
+</tbody>
+</table>
+
+<h3>重大度別件数（vulnerable）</h3>
+<table>
+<thead><tr><th>critical</th><th>high</th><th>medium</th><th>low</th><th>none</th></tr></thead>
+<tbody>
+<tr><td>{{.Doc.Summary.BySeverity.Critical}}</td><td>{{.Doc.Summary.BySeverity.High}}</td><td>{{.Doc.Summary.BySeverity.Medium}}</td><td>{{.Doc.Summary.BySeverity.Low}}</td><td>{{.Doc.Summary.BySeverity.None}}</td></tr>
+</tbody>
+</table>
+
+{{if .Doc.Summary.ByClass}}
+<h3>クラス別件数</h3>
+<table>
+<thead><tr><th>クラス</th><th>vulnerable</th><th>inconclusive</th><th>not_vulnerable</th></tr></thead>
+<tbody>
+{{range .Doc.Summary.ByClass}}
+<tr><td><code>{{.Class}}</code></td><td>{{.Vulnerable}}</td><td>{{.Inconclusive}}</td><td>{{.NotVulnerable}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+</section>
+
+<section id="findings">
+<h2>所見</h2>
+{{if not .Doc.Findings}}
+<p>脆弱性（vulnerable）は検出されませんでした。</p>
+{{else}}
+{{range $i, $f := .Doc.Findings}}
+<article class="finding">
+<h3>{{add1 $i}}. {{$f.CandidateID}} — {{$f.ClassName}}</h3>
+<table>
+<tbody>
+<tr><th>候補 ID</th><td><code>{{$f.CandidateID}}</code></td></tr>
+<tr><th>判定</th><td><code>{{$f.Verdict}}</code></td></tr>
+<tr><th>脆弱性クラス</th><td>{{$f.ClassName}} (<code>{{$f.Class}}</code>)</td></tr>
+<tr><th>重大度</th><td><span class="badge badge-{{$f.Severity.Rating}}">{{$f.Severity.Rating}}</span> {{formatSeverity $f.Severity}}</td></tr>
+<tr><th>重大度注記</th><td>{{$f.Severity.Note}}</td></tr>
+<tr><th>対象エンドポイント</th><td><code>{{$f.Endpoint.ID}}</code> ({{$f.Endpoint.Method}} {{$f.Endpoint.Path}})</td></tr>
+<tr><th>該当ソース位置</th><td><code>{{formatLoc $f.Source}}</code></td></tr>
+<tr><th>ハンドラ位置</th><td><code>{{formatLoc $f.Handler}}</code></td></tr>
+</tbody>
+</table>
+
+{{if $f.Rationale}}
+<h4>疑わしいとした根拠（Rationale）</h4>
+<pre>{{$f.Rationale}}</pre>
+{{end}}
+
+{{if $f.Reasoning}}
+<h4>判定根拠</h4>
+<pre>{{$f.Reasoning}}</pre>
+{{end}}
+
+<h4>証拠</h4>
+{{if not $f.Evidence.Available}}
+<p class="note">証拠を利用できません（理由: {{derefStr $f.Evidence.Error "decryption_failed"}}）。</p>
+{{else if not $f.Evidence.Exchanges}}
+<p class="muted">記録された交信はありません。</p>
+{{else}}
+{{range $ex := $f.Evidence.Exchanges}}
+<h5>交信 {{$ex.Seq}}（認証: <code>{{$ex.AuthContext}}</code>、監査イベント ID: <code>{{derefStr $ex.AuditEventID "-"}}</code>、所要時間: {{$ex.DurationMS}} ms）</h5>
+{{if $ex.Request}}<pre>{{formatReq $ex.Request}}</pre>{{end}}
+{{if $ex.Response}}<pre>{{formatResp $ex.Response}}</pre>{{else if $ex.Error}}<p class="muted">エラー: {{derefStr $ex.Error "-"}}</p>{{end}}
+{{end}}
+{{end}}
+
+<h4>再現手順</h4>
+{{if not $f.Reproduction}}
+<p class="muted">再現手順はありません。</p>
+{{else}}
+{{range $st := $f.Reproduction}}
+<h5>手順 {{$st.Step}}: {{$st.Description}}</h5>
+<p class="muted">認証コンテキスト: <code>{{$st.AuthContext}}</code> / 観測結果: {{formatObserved $st.Observed}}</p>
+{{if $st.Note}}<p class="note">{{derefStr $st.Note ""}}</p>{{end}}
+<pre>{{$st.Curl}}</pre>
+{{end}}
+{{end}}
+
+<h4>修正指針</h4>
+<h5>クラス別テンプレート: {{$f.Remediation.Template.Title}}</h5>
+<p>{{$f.Remediation.Template.Summary}}</p>
+<ul>
+{{range $f.Remediation.Template.Actions}}<li>{{.}}</li>{{end}}
+</ul>
+{{if $f.Remediation.Template.References}}
+<p>参照:</p>
+<ul>
+{{range $f.Remediation.Template.References}}<li>{{.ID}}: <code>{{.URL}}</code></li>{{end}}
+</ul>
+{{end}}
+<h5>LLM 補足（状態: <code>{{$f.Remediation.LLM.Status}}</code>）</h5>
+{{if and (eq $f.Remediation.LLM.Status "generated") $f.Remediation.LLM.Text}}
+{{if $f.Remediation.LLM.Disclaimer}}<p class="note">{{derefStr $f.Remediation.LLM.Disclaimer ""}}</p>{{end}}
+<pre>{{derefStr $f.Remediation.LLM.Text ""}}</pre>
+{{end}}
+</article>
+{{end}}
+{{end}}
+</section>
+
+<section id="inconclusive">
+<h2>判定保留</h2>
+{{if not .Doc.InconclusiveFindings}}
+<p>判定保留（inconclusive）の所見はありません。</p>
+{{else}}
+{{range $i, $f := .Doc.InconclusiveFindings}}
+<article class="finding">
+<h3>{{add1 $i}}. {{$f.CandidateID}} — {{$f.ClassName}}</h3>
+<table>
+<tbody>
+<tr><th>候補 ID</th><td><code>{{$f.CandidateID}}</code></td></tr>
+<tr><th>判定</th><td><code>{{$f.Verdict}}</code></td></tr>
+<tr><th>脆弱性クラス</th><td>{{$f.ClassName}} (<code>{{$f.Class}}</code>)</td></tr>
+<tr><th>暫定重大度</th><td><span class="badge badge-{{$f.Severity.Rating}}">{{$f.Severity.Rating}}</span> {{formatSeverity $f.Severity}}</td></tr>
+<tr><th>重大度注記</th><td>{{$f.Severity.Note}}</td></tr>
+<tr><th>対象エンドポイント</th><td><code>{{$f.Endpoint.ID}}</code> ({{$f.Endpoint.Method}} {{$f.Endpoint.Path}})</td></tr>
+<tr><th>該当ソース位置</th><td><code>{{formatLoc $f.Source}}</code></td></tr>
+<tr><th>ハンドラ位置</th><td><code>{{formatLoc $f.Handler}}</code></td></tr>
+</tbody>
+</table>
+
+{{if $f.InconclusiveReason}}
+<h4>判定保留の理由</h4>
+<p>コード: <code>{{$f.InconclusiveReason.Code}}</code></p>
+<pre>{{$f.InconclusiveReason.Message}}</pre>
+{{end}}
+
+{{if $f.VerificationNote}}
+<h4>検証時の参考注記（LLM 生成・判定ではありません）</h4>
+<p class="note">{{$f.VerificationNote.Disclaimer}}</p>
+<pre>{{$f.VerificationNote.Text}}</pre>
+{{end}}
+
+{{if $f.Rationale}}
+<h4>疑わしいとした根拠（Rationale）</h4>
+<pre>{{$f.Rationale}}</pre>
+{{end}}
+
+{{if $f.Reasoning}}
+<h4>判定根拠</h4>
+<pre>{{$f.Reasoning}}</pre>
+{{end}}
+
+<h4>証拠</h4>
+{{if not $f.Evidence.Available}}
+<p class="note">証拠を利用できません（理由: {{derefStr $f.Evidence.Error "decryption_failed"}}）。</p>
+{{else if not $f.Evidence.Exchanges}}
+<p class="muted">記録された交信はありません。</p>
+{{else}}
+{{range $ex := $f.Evidence.Exchanges}}
+<h5>交信 {{$ex.Seq}}（認証: <code>{{$ex.AuthContext}}</code>、監査イベント ID: <code>{{derefStr $ex.AuditEventID "-"}}</code>、所要時間: {{$ex.DurationMS}} ms）</h5>
+{{if $ex.Request}}<pre>{{formatReq $ex.Request}}</pre>{{end}}
+{{if $ex.Response}}<pre>{{formatResp $ex.Response}}</pre>{{else if $ex.Error}}<p class="muted">エラー: {{derefStr $ex.Error "-"}}</p>{{end}}
+{{end}}
+{{end}}
+
+<h4>再現手順</h4>
+{{if not $f.Reproduction}}
+<p class="muted">再現手順はありません。</p>
+{{else}}
+{{range $st := $f.Reproduction}}
+<h5>手順 {{$st.Step}}: {{$st.Description}}</h5>
+<p class="muted">認証コンテキスト: <code>{{$st.AuthContext}}</code> / 観測結果: {{formatObserved $st.Observed}}</p>
+{{if $st.Note}}<p class="note">{{derefStr $st.Note ""}}</p>{{end}}
+<pre>{{$st.Curl}}</pre>
+{{end}}
+{{end}}
+
+<h4>修正指針</h4>
+<h5>クラス別テンプレート: {{$f.Remediation.Template.Title}}</h5>
+<p>{{$f.Remediation.Template.Summary}}</p>
+<ul>
+{{range $f.Remediation.Template.Actions}}<li>{{.}}</li>{{end}}
+</ul>
+{{if $f.Remediation.Template.References}}
+<p>参照:</p>
+<ul>
+{{range $f.Remediation.Template.References}}<li>{{.ID}}: <code>{{.URL}}</code></li>{{end}}
+</ul>
+{{end}}
+</article>
+{{end}}
+{{end}}
+</section>
+
+<section id="not-vulnerable">
+<h2>非該当</h2>
+<p>非該当（not_vulnerable）の総件数: <strong>{{.Doc.Summary.NotVulnerable}}</strong></p>
+{{if .Doc.Summary.ByClass}}
+<table>
+<thead><tr><th>クラス</th><th>非該当件数</th></tr></thead>
+<tbody>
+{{range .Doc.Summary.ByClass}}
+<tr><td><code>{{.Class}}</code></td><td>{{.NotVulnerable}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+</section>
+
+<section id="coverage">
+<h2>診断カバレッジ</h2>
+<ul>
+<li>OpenAPI エンドポイント総数: {{.Doc.Coverage.EndpointsTotal}}</li>
+<li>ハンドラ対応済みエンドポイント数: {{.Doc.Coverage.EndpointsWithHandler}}</li>
+</ul>
+
+<h3>調査警告の種別別件数</h3>
+{{if not .Doc.Coverage.WarningCounts}}
+<p>調査警告はありません（0 件）。</p>
+{{else}}
+<table>
+<thead><tr><th>種別コード</th><th>件数</th></tr></thead>
+<tbody>
+{{range .Doc.Coverage.WarningCounts}}
+<tr><td><code>{{.Code}}</code></td><td>{{.Count}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+<h3>調査警告一覧</h3>
+{{if .Doc.Coverage.WarningsTruncated}}
+<p class="note">警告が 1000 件を超えたため、先頭 1000 件のみを掲載しています（種別別件数は全件集計です）。</p>
+{{end}}
+{{if not .Doc.Coverage.Warnings}}
+<p>警告はありません。</p>
+{{else}}
+<table>
+<thead><tr><th>種別コード</th><th>ソース位置 / エンドポイント</th><th>説明</th></tr></thead>
+<tbody>
+{{range .Doc.Coverage.Warnings}}
+<tr><td><code>{{.Code}}</code></td><td><code>{{formatWarnTarget .}}</code></td><td>{{.Message}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+<h3>候補のクラス別集計</h3>
+{{if not .Doc.Coverage.Candidates}}
+<p>候補はありません。</p>
+{{else}}
+<table>
+<thead><tr><th>クラス</th><th>総数</th><th>検証済み</th><th>vulnerable</th><th>inconclusive</th><th>not_vulnerable</th></tr></thead>
+<tbody>
+{{range .Doc.Coverage.Candidates}}
+<tr><td><code>{{.Class}}</code></td><td>{{.Total}}</td><td>{{.Verified}}</td><td>{{.Vulnerable}}</td><td>{{.Inconclusive}}</td><td>{{.NotVulnerable}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+
+<h3>未検証の候補</h3>
+{{if not .Doc.Coverage.UnverifiedCandidates}}
+<p>未検証の候補はありません。</p>
+{{else}}
+<table>
+<thead><tr><th>候補 ID</th><th>クラス</th><th>エンドポイント</th><th>ソース位置</th><th>理由区分</th><th>理由コード</th><th>詳細</th></tr></thead>
+<tbody>
+{{range .Doc.Coverage.UnverifiedCandidates}}
+<tr><td><code>{{.CandidateID}}</code></td><td><code>{{.Class}}</code></td><td><code>{{.EndpointID}}</code></td><td><code>{{formatLoc .Source}}</code></td><td><code>{{.Reason}}</code></td><td><code>{{derefStr .ReasonCode "-"}}</code></td><td>{{.Detail}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+</section>
+
+<section id="placeholders">
+<h2>認証プレースホルダ一覧</h2>
+{{if not .Doc.Placeholders}}
+<p>使用した認証プレースホルダはありません。</p>
+{{else}}
+<table>
+<thead><tr><th>プレースホルダ</th><th>認証コンテキスト</th><th>種別</th><th>付与ヘッダ</th></tr></thead>
+<tbody>
+{{range .Doc.Placeholders}}
+<tr><td><code>{{.Placeholder}}</code></td><td><code>{{.AuthContext}}</code></td><td><code>{{.Kind}}</code></td><td>{{join .Headers ", "}}</td></tr>
+{{end}}
+</tbody>
+</table>
+{{end}}
+</section>
+
+<section id="notices">
+<h2>注意事項</h2>
+<ul>
+{{range .Doc.Notices}}<li>{{.}}</li>{{end}}
+</ul>
+</section>
+</main>
+</body>
+</html>

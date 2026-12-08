@@ -1,0 +1,38 @@
+# Local-only override for the validation targets (INTENTIONALLY VULNERABLE).
+# It attaches the apps to an additional bridge network and publishes each on
+# 127.0.0.1 only. Never publish on another address.
+networks:
+  wk-targets-loopback:
+    name: wk-targets-loopback
+
+services:
+  wk-target-go-echo-vulnerable:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18081:8080"
+  wk-target-go-echo-fixed:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18082:8080"
+  wk-target-node-express-vulnerable:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18083:8080"
+  wk-target-node-express-fixed:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18084:8080"
+  wk-target-python-fastapi-vulnerable:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18085:8080"
+  wk-target-python-fastapi-fixed:
+    networks:
+      wk-targets-loopback: {}
+    ports:
+      - "127.0.0.1:18086:8080"

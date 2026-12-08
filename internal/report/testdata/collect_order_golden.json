@@ -1,0 +1,18 @@
+{
+  "vulnerable_ids": [
+    "sqli-anon",
+    "sqli-auth",
+    "bola-a-1",
+    "bola-a-2",
+    "bola-b-1"
+  ],
+  "inconclusive_ids": [
+    "bola-inc-1",
+    "sqli-inc-1"
+  ],
+  "summary": {
+    "vulnerable": 5,
+    "inconclusive": 2,
+    "not_vulnerable": 2
+  }
+}

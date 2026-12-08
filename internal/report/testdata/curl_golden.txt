@@ -1,0 +1,5 @@
+curl --globoff --path-as-is --proto '=http,https' --silent --show-error --include \
+  --request 'GET' \
+  --header 'Accept: application/json' \
+  --header 'Authorization: {{auth:userA}}' \
+  'https://api.example.com/orders/2'

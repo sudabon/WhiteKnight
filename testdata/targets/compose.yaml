@@ -1,0 +1,84 @@
+# Validation targets: INTENTIONALLY VULNERABLE apps (see README.md).
+# This default definition connects every service only to the internal network
+# wk-targets, which has no route outside, and publishes no ports. Use
+# compose.loopback.yaml to reach the apps from 127.0.0.1 on a local machine.
+name: wk-targets
+
+# Settings shared by the apps: read-only database role, start after the database.
+x-target-app: &target-app
+  environment:
+    DATABASE_URL: postgres://wk_target_app:wk-target-app-password@targets-db:5432/targets?sslmode=disable
+  depends_on:
+    targets-db:
+      condition: service_healthy
+
+networks:
+  wk-targets:
+    name: wk-targets
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.70.0/24
+
+services:
+  targets-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: targets
+      POSTGRES_USER: postgres
+      # Test-only credentials, reachable from the internal network only.
+      POSTGRES_PASSWORD: wk-target-db-password
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - wk-targets
+    healthcheck:
+      # TCP, not the socket: the init-time server listens on the socket only,
+      # so this turns healthy once init.sql has run and the real server is up.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "targets"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Each app has a neutral alias (-a / -b) that its openapi.yaml lists in servers.
+  wk-target-go-echo-vulnerable:
+    <<: *target-app
+    build: ./go-echo/vulnerable
+    networks:
+      wk-targets:
+        aliases: [wk-target-go-echo-a]
+
+  wk-target-go-echo-fixed:
+    <<: *target-app
+    build: ./go-echo/fixed
+    networks:
+      wk-targets:
+        aliases: [wk-target-go-echo-b]
+
+  wk-target-node-express-vulnerable:
+    <<: *target-app
+    build: ./node-express/vulnerable
+    networks:
+      wk-targets:
+        aliases: [wk-target-node-express-a]
+
+  wk-target-node-express-fixed:
+    <<: *target-app
+    build: ./node-express/fixed
+    networks:
+      wk-targets:
+        aliases: [wk-target-node-express-b]
+
+  wk-target-python-fastapi-vulnerable:
+    <<: *target-app
+    build: ./python-fastapi/vulnerable
+    networks:
+      wk-targets:
+        aliases: [wk-target-python-fastapi-a]
+
+  wk-target-python-fastapi-fixed:
+    <<: *target-app
+    build: ./python-fastapi/fixed
+    networks:
+      wk-targets:
+        aliases: [wk-target-python-fastapi-b]
