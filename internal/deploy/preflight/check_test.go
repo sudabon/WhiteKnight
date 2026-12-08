@@ -4,6 +4,7 @@ package preflight
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -156,5 +157,37 @@ func writeFile(t *testing.T, path string) {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("test"), 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestStatfsAvailableBytes(t *testing.T) {
+	tests := []struct {
+		name      string
+		blockSize int64
+		blocks    uint64
+		want      uint64
+		wantErr   bool
+	}{
+		{name: "negative block size", blockSize: -4096, blocks: 10, wantErr: true},
+		{name: "zero block size", blockSize: 0, blocks: 10, wantErr: true},
+		{name: "normal", blockSize: 4096, blocks: 1024, want: 4096 * 1024},
+		{name: "overflow clamps to max uint64", blockSize: 4096, blocks: math.MaxUint64, want: math.MaxUint64},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := statfsAvailableBytes(tc.blockSize, tc.blocks)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("statfsAvailableBytes(%d, %d) = %d, want error", tc.blockSize, tc.blocks, got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("statfsAvailableBytes(%d, %d) unexpected error: %v", tc.blockSize, tc.blocks, err)
+			}
+			if got != tc.want {
+				t.Fatalf("statfsAvailableBytes(%d, %d) = %d, want %d", tc.blockSize, tc.blocks, got, tc.want)
+			}
+		})
 	}
 }

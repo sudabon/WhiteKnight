@@ -203,8 +203,8 @@ targets config --format json | jq -e '
 ' >/dev/null || fail "validation network configuration"
 targets up -d --wait wk-target-go-echo-fixed
 targets exec -T wk-target-go-echo-fixed sh -ec '
-    nslookup targets-db >/dev/null
-    if nslookup wk-db >/dev/null 2>&1 || nc -w 3 1.1.1.1 443 </dev/null >/dev/null 2>&1; then
+    getent hosts targets-db >/dev/null
+    if getent hosts wk-db >/dev/null 2>&1 || nc -w 3 1.1.1.1 443 </dev/null >/dev/null 2>&1; then
         exit 1
     fi
 ' || fail "validation network isolation"

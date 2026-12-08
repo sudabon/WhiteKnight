@@ -218,13 +218,16 @@ func availableBytes(path string) (uint64, error) {
 	if err := syscall.Statfs(path, &stat); err != nil {
 		return 0, err
 	}
-	size := uint64(stat.Bsize)
-	if size == 0 {
+	return statfsAvailableBytes(int64(stat.Bsize), uint64(stat.Bavail))
+}
+
+func statfsAvailableBytes(blockSize int64, availableBlocks uint64) (uint64, error) {
+	if blockSize <= 0 {
 		return 0, errors.New("invalid filesystem block size")
 	}
-	blocks := uint64(stat.Bavail)
-	if blocks > math.MaxUint64/size {
+	size := uint64(blockSize)
+	if availableBlocks > math.MaxUint64/size {
 		return math.MaxUint64, nil
 	}
-	return blocks * size, nil
+	return availableBlocks * size, nil
 }
